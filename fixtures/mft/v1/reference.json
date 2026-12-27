@@ -1,0 +1,13 @@
+{
+  "doi": "10.1109/ACCESS.2021.3080242",
+  "reference_side": "LV",
+  "test": "HV shorted, 1–10 kHz",
+  "ferrite": {
+    "measured_uh": 40.44, "fem_3d_uh": 40.63,
+    "paper_section_uh_per_m": [73.591, 76.636, 65.804]
+  },
+  "nano": {
+    "measured_uh": 30.24, "fem_3d_uh": 30.85,
+    "paper_section_uh_per_m": [74.387, 68.942, 66.272]
+  }
+}

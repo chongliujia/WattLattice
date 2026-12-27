@@ -1,0 +1,9 @@
+{
+  "schema": "wl.sps-grid.v1",
+  "vin_v": 800, "turns_ratio": 2, "frequency_hz": 50000, "peak_limit_a": 260,
+  "nominal_uh": [8, 9, 10, 12],
+  "scales_percent": [90, 100, 110],
+  "resistance_mohm": [0, 10, 20],
+  "vout_v": [320, 400, 480],
+  "target_kw": [25, 50, 100]
+}

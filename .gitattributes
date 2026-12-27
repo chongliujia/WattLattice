@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.ttf binary
+*.gif binary
+*.png binary
+# Keep third-party license texts byte-for-byte as distributed.
+desktop/assets/*LICENSE* -text -whitespace
+desktop/assets/OFL.txt -text -whitespace
+desktop/assets/font-licenses/*.txt -text -whitespace

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WattLattice · 磁件与 DAB 联合计算</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#142e35;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102e34;color:#fff}.bar,main{max-width:1190px;margin:auto;padding:0 26px}
+.bar,nav,.line{display:flex;align-items:center;gap:18px}.line{justify-content:space-between;flex-wrap:wrap;gap:8px}
+.bar{height:68px}.brand{display:flex;gap:11px;align-items:center;font:bold 21px Arial;letter-spacing:-.7px}.version{margin-left:auto;color:#abd7d3;font:12px Menlo,monospace}
+nav{height:100%;margin-left:4%;gap:6px}button,select{font:inherit;cursor:pointer}button{background:none;border:0;color:inherit}nav button{height:100%;padding:0 16px;color:#b4cbcc;border-bottom:3px solid transparent}nav button[aria-selected=true]{color:white;border-color:#47ddbb}
+section{padding:32px 0}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-.6px;line-height:1.4;margin-bottom:6px}h2{font-size:17px;font-weight:600}
+p,small,.muted{font-size:13px;color:#526b74}a{color:#087165}strong{font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:white;border:1px solid #d9e2e4;border-radius:12px;margin:22px 0 18px;padding:18px 0}
+.stat{padding:0 26px;border-left:1px solid #e2eaec}.stat:first-child{border:none}.num{font:600 27px/1.5 Menlo,Consolas,monospace;letter-spacing:-1px}.num small{font-size:15px;margin-left:5px;letter-spacing:0}
+.grid{display:grid;grid-template-columns:1fr 1.08fr;gap:18px;align-items:start}
+.panel{background:#fff;border:1px solid #d9e2e4;border-radius:12px;min-width:0;overflow:hidden}
+.pad{padding:20px 22px}.scroll{overflow:auto}.sub{background:#f7fafa;border-top:1px solid #dde7e7;padding:16px 22px;color:#405b63;font-size:13px}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:14px}
+th{font-weight:500;color:#567079;background:#f5f8f8;font-size:12px}td,th{padding:12px 13px;border-bottom:1px solid #e6eced}
+td:not(:last-child){font-family:Menlo,Consolas,monospace}tr:last-child td{border:0}
+td:first-child,th:first-child{padding-left:21px;text-align:left}td:last-child,th:last-child{padding-right:21px}
+#options tbody tr{cursor:pointer}#options tbody tr:hover{background:#f5faf9}#options tbody tr.active{background:#dcf5ed;box-shadow:inset 4px 0 #108673}
+#options button{padding:0;text-align:left;font-weight:bold;font-size:14px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font-size:12px;font-weight:600;background:#dbf3eb;color:#087660}
+.PEAK_LIMIT{background:#ffede6;color:#b63b13}.NO_PHASE_BRACKET{background:#ecebf9;color:#595487}
+#status{font-size:14px;padding:6px 13px}canvas{width:100%;display:block;background:#122c42;margin:12px 0 8px;border-radius:4px}
+.scale{display:inline-block;width:94px;height:9px;background:linear-gradient(to right,#142b46,#1c82a1,#47cab6,#ffdc75);border-radius:4px;margin:0 8px}
+#chart svg{width:100%;display:block;margin-top:6px}#chart{position:relative}#hint{background:#102e34;color:white;position:absolute;pointer-events:none;padding:4px 10px;font:12px/1.8 Menlo,monospace;border-radius:5px;top:3px}
+.plotHead{margin-top:20px;padding-top:16px;border-top:1px solid #e1e8eb}.empty{padding:56px 15px;text-align:center;background:#f6f9fa;border-radius:6px;margin:20px 0}
+#validation .panel{margin:20px 0}.warn{color:#ad441a}.ok{color:#087660}.notes{margin-top:17px}
+select{border:1px solid #cad8dc;border-radius:6px;background:white;color:#19363d;padding:6px 12px;font-size:13px}
+#gridTable{max-height:55vh}#gridTable th{position:sticky;top:0}
+@media(max-width:940px){.grid{grid-template-columns:1fr}.bar{gap:6px}.version{display:none}.stat{padding:0 14px}}
+@media(max-width:660px){.bar{height:auto;display:block;padding:14px 12px 0}nav{margin:8px 0 0}nav button{font-size:14px;height:42px;padding:0 10px}
+main{padding:0 12px}section{padding:18px 0}.stats{grid-template-columns:1fr 1fr;row-gap:14px}.num{font-size:21px}.stat:nth-child(3){border:0}.pad{padding:15px}h1{font-size:22px}td,th{padding:10px 8px}td:first-child,th:first-child{padding-left:12px}td:last-child,th:last-child{padding-right:10px}table{font-size:12px}}
+</style>
+<header><div class="bar">
+<div class="brand"><svg width="34" height="33" viewBox="0 0 34 33" fill="none" stroke="#52e1bc" stroke-width="3.6" stroke-linejoin="round"><path d="M2 7l7 20L18 6l7 21 7-20"/><path d="M1 17h32" stroke-width="1.6"/></svg>WattLattice</div>
+<nav aria-label="算例"><button data-tab="design">绕组设计</button><button data-tab="validation">样机对照</button><button data-tab="sweep">DAB 扫描</button></nav>
+<span class="version">ENGINE 0.1 / OFFLINE</span></div></header>
+<main>
+<section id="design">
+<div class="line"><div><h1>绕组间距与峰值电流</h1><p>100 kW · 800 V → 320 V　/　50 kHz　/　原副边 20 ∶ 10 匝　/　单移相稳态</p></div><span id="status" aria-live="polite"></span></div>
+<div class="stats" id="values"></div>
+<div class="grid">
+<div class="panel"><div class="pad line"><h2>选择绕组间距</h2><small>7 组仿真方案</small></div>
+<div class="scroll" id="options"></div>
+<div class="sub" id="decision"></div></div>
+<div class="panel"><div class="pad">
+<div class="line"><h2>窗口漏磁场 |B|</h2><small>原边 1 A · 安匝平衡</small></div>
+<canvas id="field" width="1000" height="220" aria-label="磁场分布图，水平为绕组高度，纵向为窗口宽度"></canvas>
+<div class="line"><small>100 × 22 mm · 截面旋转显示</small><small>0<span class="scale"></span><span id="maxB"></span> µT</small></div>
+<div class="line plotHead"><h2>原边串联电流</h2><small>一个周期 · 虚线为 ±260 A</small></div>
+<div id="chart"></div></div>
+<div class="sub">自研二维静磁 FEM，0.5 mm 网格。每组按提取的漏感重新求移相角。未计入外置电感、串联电阻、励磁支路和开关非理想特性。</div></div>
+</div>
+<p class="notes">本页回放离线仿真结果。通过仅表示该工作点满足示例峰值约束，未验证温升、绝缘或实物性能。</p>
+</section>
+<section id="validation" hidden>
+<h1>50 kW 样机漏感对照</h1>
+<p>两台壳式中频变压器 · 低压侧折算 · 论文测量条件为高压侧短接，1–10 kHz。计算按论文的三个平均匝长分段加权。</p>
+<div class="panel scroll" id="samples"></div>
+<div class="panel"><div class="pad"><h2>逐段核对</h2><p>截面单位长度漏感，单位 µH/m。网格变化为从 2 mm 加密到 1 mm 的相对变化。</p></div>
+<div class="scroll" id="sections"></div>
+<div class="sub">两个端部与论文表 2 的偏差较大，尚未解释。三段长度和绕组尺寸取自论文，两台样机仅用于外部对照。</div></div>
+<p>数据来源　Eslamian, Kharezy & Thiringer (2021) · <a href="https://doi.org/10.1109/ACCESS.2021.3080242">IEEE Access，图 8、表 2、3、6</a></p>
+</section>
+<section id="sweep" hidden><h1>DAB 稳态工况扫描</h1>
+<p>800 V 输入 · 50 kHz · 匝比 2 ∶ 1 · 原边峰值限值 260 A。独立扫描总串联电感，与绕组设计页的七个几何方案分开计算。</p>
+<div class="stats" id="counts"></div>
+<div class="panel"><div class="line pad"><h2>工况列表</h2><div><select id="verdict" aria-label="筛选判定"><option value="">所有判定</option><option value="PEAK_LIMIT">峰值超限</option><option value="NO_PHASE_BRACKET">未夹根</option><option value="PASS">通过</option></select>
+<select id="ind" aria-label="筛选标称电感"><option value="">所有标称电感</option><option value="8">8 µH</option><option value="9">9 µH</option><option value="10">10 µH</option><option value="12">12 µH</option></select></div></div>
+<div class="scroll" id="gridTable"></div></div>
+<p class="notes">未夹根表示在 0–90° 搜索区间内未夹住目标功率，相关电流留空。</p>
+</section>
+</main>
+<script>
+const {designs,reference,sweep}=/*DATA*/;
+const el=id=>document.getElementById(id);
+const label={PASS:"通过",PEAK_LIMIT:"峰值超限",NO_PHASE_BRACKET:"未夹根"};
+const badge=s=>`<span class="badge ${s}">${label[s]}</span>`;
+const fmt=(n,d=2)=>n==null?"—":n.toFixed(d);
+const stat=(key,value,unit="")=>`<div class="stat"><p>${key}</p><div class="num">${value}<small>${unit}</small></div></div>`;
+function table(head,rows){
+  const render=(item,tag)=>"<tr>"+item.map(v=>`<${tag}>${v}</${tag}>`).join("")+"</tr>";
+  return "<table><thead>"+render(head,"th")+"</thead><tbody>"+rows.map(r=>render(r,"td")).join("")+"</tbody></table>";
+}
+function tab(key){
+  for(const btn of document.querySelectorAll("nav button")){
+    const active=btn.dataset.tab===key;
+    btn.setAttribute("aria-selected",active);
+    el(btn.dataset.tab).hidden=!active;
+  }
+}
+for(const btn of document.querySelectorAll("nav button")) btn.onclick=()=>tab(btn.dataset.tab);
+tab("design");
+
+const maxB=Math.ceil(designs.reduce((m,d)=>Math.max(m,...d.field),0));
+el("maxB").textContent=maxB;
+function heatmap(d){
+  const ctx=el("field").getContext("2d");
+  const palette=[[20,43,70],[28,130,161],[71,202,182],[255,220,117]];
+  d.field.forEach((v,i)=>{
+    const u=v/maxB*3,k=Math.min(2,Math.floor(u));
+    const color=palette[k].map((c,j)=>Math.round(c+(palette[k+1][j]-c)*(u-k)));
+    ctx.fillStyle="rgb("+color.join(",")+")";
+    ctx.fillRect(Math.floor(i/44)*5,i%44*5,5,5);
+  });
+  ctx.lineWidth=1.6;ctx.strokeStyle="#ffffffbb";
+  for(const [start,name] of [[2,"P"],[8+d.gap,"S"]]){
+    ctx.strokeRect(30,10*start,940,60);
+    ctx.fillStyle="#103340d0";ctx.fillRect(44,start*10+9,42,42);
+    ctx.fillStyle="white";ctx.font="bold 27px Arial";ctx.fillText(name,56,start*10+40);
+  }
+}
+
+function plot(d){
+  const root=el("chart");
+  if(!d.trace.length){
+    root.innerHTML=`<div class="empty">90° 时只达到 ${fmt(d.p90_w/1000)} kW<br><small>没有目标工作点，未生成电流波形。</small></div>`;
+    return;
+  }
+  const x=t=>48+t*25, y=i=>110-i/3;
+  const dots=d.trace.map(([t,i])=>x(t)+","+y(i)).join(" ");
+  let graph="";
+  for(const a of [-260,-130,0,130,260]){
+    const limit=Math.abs(a)===260;
+    graph+=`<path d="M48 ${y(a)}H548" stroke="${limit?'#e57244':'#dce6e8'}" stroke-dasharray="${limit?'6 4':'0'}"/><text x="39" y="${y(a)+4}" text-anchor="end" fill="${limit?'#b74a22':'#547078'}">${a}</text>`;
+  }
+  for(const t of [0,5,10,15,20])graph+=`<path d="M${x(t)} 15V205" stroke="#dce6e8"/><text x="${x(t)}" y="226" text-anchor="middle">${t}</text>`;
+  root.innerHTML=`<svg viewBox="0 0 580 238" fill="#547078" font-size="13" font-family="Arial" aria-label="电流随时间变化的波形"><text x="9" y="11">A</text><text x="562" y="226">µs</text>${graph}<polyline points="${dots}" stroke="#007e75" stroke-width="3.3" stroke-linejoin="round" fill="none"/><circle id="cursor" r="5" fill="#0b5c55" visibility="hidden"/></svg><span id="hint" hidden></span>`;
+  const svg=root.querySelector("svg");
+  svg.onpointermove=e=>{
+    const rect=svg.getBoundingClientRect(), px=(e.clientX-rect.left)/rect.width*580;
+    const [t,i]=d.trace.reduce((a,b)=>Math.abs(x(b[0])-px)<Math.abs(x(a[0])-px)?b:a);
+    const dot=el("cursor");dot.setAttribute("visibility","visible");dot.setAttribute("cx",x(t));dot.setAttribute("cy",y(i));
+    const hint=el("hint");hint.hidden=false;hint.style.left=px>290?"6%":"48%";hint.textContent=fmt(t)+" µs · "+fmt(i)+" A";
+  };
+  svg.onpointerleave=()=>{el("cursor").setAttribute("visibility","hidden");el("hint").hidden=true;};
+}
+el("options").innerHTML=table(["间距 mm","漏感 µH","峰值 A","RMS A","判定"],designs.map(d=>[
+  `<button aria-label="选择间距 ${d.gap} 毫米">${fmt(d.gap,1)}</button>`,fmt(d.leakage_uh,3),fmt(d.peak_a),fmt(d.rms_a),badge(d.status)
+]));
+const options=document.querySelectorAll("#options tbody tr");
+function select(id){
+  const d=designs[id];
+  options.forEach((r,j)=>{r.classList.toggle("active",id===j);r.querySelector("button").setAttribute("aria-pressed",id===j);});
+  el("values").innerHTML=stat("绕组间距",fmt(d.gap,1),"mm")+stat("原边折算漏感",fmt(d.leakage_uh,3),"µH")+stat("移相角",fmt(d.phase_deg),"°")+stat("峰值电流",fmt(d.peak_a),"A");
+  el("status").className="badge "+d.status;
+  el("status").textContent=label[d.status]+(d.peak_a==null?"":"　"+(d.peak_a>260?"超出 ":"裕量 ")+fmt(Math.abs(260-d.peak_a))+" A");
+  el("decision").textContent=d.peak_a==null?"本次 0–90° 扫描未夹住 100 kW 目标。":"该方案的有效值为 "+fmt(d.rms_a)+" A，峰值"+(d.peak_a>260?"超过":"低于")+"示例限值 "+fmt(Math.abs(260-d.peak_a))+" A。";
+  heatmap(d);plot(d);
+}
+options.forEach((r,i)=>{r.onclick=()=>select(i);});select(2);
+function delta(a,b){
+  const p=(a/b-1)*100;
+  return `<span class="${Math.abs(p)>2?"warn":""}">${p>0?"+":""}${fmt(p)}%</span>`;
+}
+const samples=[["铁氧体",reference.ferrite],["纳米晶",reference.nano]];
+el("samples").innerHTML=table(["样机","文献实测 µH","文献 3D FEM µH","本次 2D FEM µH","相对实测"],samples.map(([name,r])=>[name,fmt(r.measured_uh),fmt(r.fem_3d_uh),fmt(r.leakage_uh,4),delta(r.leakage_uh,r.measured_uh)]));
+el("sections").innerHTML=table(["位置","论文值","本次 FEM","相对论文","网格变化","节点数"],samples.flatMap(([name,r])=>r.sections.map((z,i)=>[name+" · "+["窗口内","侧段","端部"][i],fmt(r.paper_section_uh_per_m[i],3),fmt(z.fine_uh_per_m,3),delta(z.fine_uh_per_m,r.paper_section_uh_per_m[i]),fmt(z.mesh_delta_pct,3)+"%",z.nodes])));
+el("counts").innerHTML=stat("工况数",sweep.length)+Object.keys(label).map(k=>stat(label[k],sweep.filter(r=>r.status===k).length)).join("");
+function filter(){
+  const rows=sweep.filter(r=>(!el("ind").value||r.Lnom_uH===+el("ind").value)&&(!el("verdict").value||r.status===el("verdict").value));
+  el("gridTable").innerHTML=rows.length?table(["工况编号","实际 µH","mΩ","输出 V","目标 kW","移相 °","峰值 A","RMS A","判定"],rows.map(r=>[r.case_id,fmt(r.Lactual_uH,1),r.Rseries_mOhm,r.vout_V,r.target_kW,fmt(r.phase_deg),fmt(r.Ipk_A),fmt(r.Irms_A),badge(r.status)])):'<div class="empty">没有符合条件的工况</div>';
+  el("gridTable").scrollTop=0;
+}
+el("ind").onchange=el("verdict").onchange=filter;filter();
+</script>
+</html>

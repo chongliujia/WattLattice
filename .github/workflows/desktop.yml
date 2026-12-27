@@ -1,0 +1,136 @@
+name: Rust desktop
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Linux graphics and virtual display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-0 libgl1-mesa-dri libegl1 libx11-dev libxi-dev libxrandr-dev libxcursor-dev libwayland-dev xvfb xauth
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release -p wl-desktop -p wl-studio -p wl-cli
+      - name: Package the native release
+        run: python tools/package_desktop.py runs/package
+      - name: Upload the portable desktop app
+        uses: actions/upload-artifact@v4
+        with:
+          name: WattLattice-${{ runner.os }}-${{ runner.arch }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            runs/package/*.zip
+            runs/package/*.tar.gz
+            runs/package/*.sha256
+      - name: Build the UI test driver
+        if: runner.os == 'Linux'
+        run: cargo build --locked --release -p wl-desktop --features walkthrough
+      - name: Exercise actual rendering and solver
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --smoke runs/screens
+          test -s runs/screens/overview.png
+          test -s runs/screens/new-project.png
+          test -s runs/screens/overview-compact.png
+          test -s runs/screens/model.png
+          test -s runs/screens/assembly.obj
+          test -s runs/screens/solve-process.png
+          test -s runs/screens/solve-log.txt
+          test -s runs/screens/solver-tasks.png
+          test -s runs/screens/solver-mesh.png
+          test -s runs/screens/solver-replay.png
+          test -s runs/screens/solve-replay.json
+          test -s runs/screens/circuit-dab.png
+          test -s runs/screens/circuit-process.png
+          test -s runs/screens/circuit-scope.png
+          test -s runs/screens/circuit-rlc.png
+          test -s runs/screens/circuit-open.png
+          for name in buck boost inverter llc; do test -s "runs/screens/circuit-$name.png"; done
+          test -s runs/screens/circuit-compact.png
+          test -s runs/screens/ac-foil.png
+          test -s runs/screens/ac-eddy.png
+          test -s runs/screens/ac-loss.png
+          test -s runs/screens/ac-process.png
+          test -s runs/screens/ac-compact.png
+          test -s runs/screens/ac-foil.wlproj
+          test -s runs/screens/ac-input.json
+          test -s runs/screens/ac-results.json
+          test -s runs/screens/ac-loss.csv
+          test -s runs/screens/winding-editor.png
+          test -s runs/screens/interleaved.obj
+          test -s runs/screens/cut-mesh.png
+          test -s runs/screens/window-mesh.png
+          test -s runs/screens/core.png
+          test -s runs/screens/core-mesh.png
+          test -s runs/screens/designer.png
+          test -s runs/screens/scan.png
+          test -s runs/screens/dab.png
+          python tools/check_desktop.py runs/screens
+          python tools/check_circuit.py runs/screens --bundle
+          python tools/check_switched.py runs/screens --bundle
+          python tools/foil_study.py runs/screens
+          python tools/dab_study.py runs/screens
+          python tools/dab_envelope.py runs/screens/dab-study runs/envelope
+      - name: Create, simulate, save and reopen projects through the UI
+        if: runner.os == 'Linux'
+        timeout-minutes: 13
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/user-test
+          test -s runs/user-test/32-compact.png
+          test -s runs/user-test/42-loop.png
+          test -s runs/user-test/44-emi.png
+          test -s runs/user-test/45-live.png
+          test -s runs/user-test/48-turnoff.png
+          for name in overview magnetics core trigger; do
+            for lang in en zh; do
+              test -s "runs/user-test/$name-$lang.png"
+              test -s "docs/images/$name-$lang.png"
+            done
+          done
+          cmp 'runs/user-test/Full Bridge.wlproj' fixtures/circuit/bridge-jitter.wlproj
+          python tools/check_trigger.py runs/user-test --bundle
+          python tools/check_acquisition.py runs/user-test --extended --bundle
+          python tools/check_measurement.py runs/user-test --bundle
+          python tools/check_workflow.py runs/user-test
+          python tools/check_dab_sweep.py runs/user-test --bundle
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/matched runs/envelope/P-S-P-1.5mm-matched.wlproj
+          test -s runs/matched/matched-compact.png
+          test -s runs/matched/matched-zvs.png
+          python tools/check_dab_sweep.py runs/matched
+      - name: Upload Linux test data and screenshots
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: WattLattice-Validation
+          if-no-files-found: warn
+          path: |
+            runs/user-test/*
+            runs/matched/*.png
+            runs/envelope/WattLattice-dab-envelope.zip
+            runs/screens/*.png
+            runs/screens/*.csv
+            runs/screens/*.json
+            runs/screens/*.wlproj
+            runs/screens/*.obj
+            runs/screens/solve-log.txt
+            runs/screens/WattLattice-circuit-data.zip
+            runs/screens/WattLattice-switched-data.zip
+            runs/screens/foil-study/foil-comparison.zip
+            runs/screens/dab-study/dab-comparison.zip

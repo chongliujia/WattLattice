@@ -1,1 +1,216 @@
 # WattLattice
+
+**English** · [简体中文](README.zh-CN.md)
+
+WattLattice is a Rust desktop workbench for power electronics research, with a focus on high-power medium-frequency transformers and solid-state transformer (SST) systems. Simulate switching transients from a schematic, or start with winding geometry. The built-in 2D finite element solver computes leakage inductance, the dual active bridge (DAB) model supplies current harmonics, and the AC field solver estimates copper loss turn by turn. Coupling is currently one-way. AC losses and frequency-dependent impedance do not feed back into the circuit.
+
+![Project overview with circuit and magnetic design workspaces](docs/images/overview-en.png)
+
+[Desktop guide (中文)](desktop/README.md) · [Models and validation (中文)](docs/validation.md) · [Turn-off example](fixtures/circuit/bridge-turnoff.wlproj) · [Cross-platform builds](.github/workflows/desktop.yml)
+
+## Download a desktop build
+
+Open [Desktop builds](https://github.com/chongliujia/WattLattice/actions/workflows/desktop.yml), sign in to GitHub and select a successful run. Under **Artifacts**, choose the app for your system. Extract the outer Actions ZIP, then unpack the archive inside. Each build includes a SHA-256 checksum, a quick start and two example projects. `WattLattice-Validation` contains Linux test results and screenshots.
+
+| System | Archive | Launch |
+| --- | --- | --- |
+| Windows x64 | `WattLattice-Windows-x64.zip` | Double-click `wattlattice.exe`. |
+| Linux x64 | `WattLattice-Linux-x64.tar.gz` | In the extracted directory run `./wattlattice` under X11 or Wayland with OpenGL. |
+| macOS | `WattLattice-macOS-*.zip` | Open `WattLattice.app`. The build is ad hoc signed and has not been notarized. |
+
+## Start the desktop app from source
+
+Windows, Linux and macOS share the same [eframe and egui interface](desktop/src/main.rs). Install rustup and run the following command from the repository root. The first build downloads the pinned Rust 1.89.0 toolchain and dependencies. The desktop app runs locally without a browser or Python.
+
+```sh
+cargo run --locked --release -p wl-desktop
+```
+
+- **Language** defaults to English. Click **中文** in the top bar for Simplified Chinese or **EN** to switch back. The app remembers this preference locally and leaves project files unchanged.
+- **New project** opens with Ctrl+N or Cmd+N. Choose a name, directory and initial circuit, then click **Create** to save a `.wlproj` file. Start blank or choose DAB, buck, boost, full bridge, LLC or series RLC.
+- **Run** a simulation in **Circuits** by selecting a component, editing its values and pressing F5. In **Scope**, Space pauses or resumes playback. **Full** reveals the complete record and **Loop** repeats the same samples.
+- **Navigation** uses Ctrl or Cmd with 1, 2 or 3 for **Overview**, **Circuits** and **Magnetics**. Projects reopen in the saved workspace. A project saved from **Tasks** reopens in **Overview** because task history only lasts for the session. The initial font size is 13 px. Adjust it in **Magnetics → View**. New projects inherit the current size.
+
+## Try a full-bridge inverter
+
+In a new project, choose **Circuits → Templates → Full bridge**. The 400 V, 20 kHz example drives a 120 µH inductor in series with an 8 Ω resistor. Press F5, then click **Live**. Traces fill the first screen from left to right and scroll across a fixed grid. Gate commands on the schematic follow the scope time.
+
+<details>
+<summary>Watch the live scope with synthetic measurement noise</summary>
+
+![Gate commands and three scope traces updating during a full-bridge simulation](docs/images/full-bridge-scope-en.gif)
+
+</details>
+
+### Compare switching cycles
+
+1. Open the [jittered full-bridge project](fixtures/circuit/bridge-jitter.wlproj) or set **Max jitter** to **1000 ns** and **Jitter seed** to **42**. Leave synthetic noise off. Press F5 and return to **Live**.
+2. Open **Trigger**, choose **I** for the L1 current and set the level to **0 A**. Select **Rising** to align positive-going crossings or **Falling** for negative-going crossings. Voltage channels **V1** and **V2** use levels in volts.
+3. Enable **Display persistence** and click **Done**. Wait for **Triggered**, then press Space to pause. The scope places the crossing at time zero with **20% pretrigger** (60 µs in a 300 µs window). Up to six older captures fade behind the current trace.
+4. **Window CSV** pauses acquisition and saves only the latest capture, preserving absolute simulation times. To return to a scrolling trace, choose **Trigger → Free run → Done**. Click **Resume** if paused. Trigger and persistence settings last for the current acquisition. The project stores PWM jitter settings.
+
+![L1 current triggered at 0 A on a rising edge, with six earlier traces and PWM settings](docs/images/trigger-en.png)
+
+Jitter changes PWM event times in the transient solver. The maximum period deviation J ranges from zero (off) to 10% of the nominal period T. All switches share one clock. Its first boundary is fixed and later boundaries have seeded offsets within ±J/2. Each period lies within T ± J. Adjacent errors are correlated and phase drift stays bounded. The example allows 49–51 µs periods and preserves the 500 ns dead time. Last-cycle statistics use a nominal period. [Timing model and checks (中文)](docs/validation.md#19-pwm-周期抖动与边沿触发)
+
+| Question | What to inspect |
+| --- | --- |
+| How does startup evolve? | **Live** carries inductor currents, capacitor voltages and PWM phase across solver blocks. Select the simulated time span per screen. At 1×, one screen takes about five seconds to display. |
+| What comes from measurement noise? | In **Noise setup**, apply a seeded measurement model. Compare **Raw**, **Noisy** and **Noise**. The synthetic noise floor and voltage ringing leave the circuit solution unchanged. |
+| What causes the turn-off overshoot? | Open the [turn-off project](fixtures/circuit/bridge-turnoff.wlproj). In **Scope**, click **Expand**, then **Next edge** twice. Inspect Q1 voltage near 25 µs. The circuit includes fixed switch output capacitance and series bus inductance and resistance. Synthetic noise is off. |
+| Which frequencies dominate? | **FFT** analyzes the complete single-run record of the selected channel. **EMI scan** covers the part of 150 kHz–30 MHz within the available sample bandwidth. This is a spectral screen only. It cannot establish compliance. |
+
+To open the turn-off project directly, run
+
+```sh
+cargo run --locked --release -p wl-desktop -- fixtures/circuit/bridge-turnoff.wlproj
+```
+
+## From winding geometry to circuit performance
+
+![Magnetic design workspace with winding geometry and solver controls](docs/images/magnetics-en.png)
+
+<details>
+<summary>Inspect the nonlinear FEM solution for the N87 core</summary>
+
+Select **Core** in **Magnetics** to inspect flux lines, flux density and the Newton residual. This example uses the built-in project and a prescribed flux boundary.
+
+![2D N87 core field with flux lines, color scale and material parameters](docs/images/core-en.png)
+
+</details>
+
+| Workspace | Experiments |
+| --- | --- |
+| **Magnetics** | Arrange 2–8 winding layers. Adjust interleaving, turns, thickness and spacing. Inspect the 3D assembly, cross sections, meshes, leakage field and nonlinear N87 magnetostatic solution. Export a grouped OBJ. |
+| **Circuits** | Use modified nodal analysis (MNA) for discrete switches, complementary PWM, dead time, parasitics and three probes. Dedicated models cover single-phase-shift DAB steady state and series RLC step response. |
+| **DAB sweep** | Combine input and output voltages, switching frequency and either power target or phase shift for up to 4,096 operating points. Check peak margin and screen both bridges for zero-voltage switching (ZVS). Apply a selected point to the circuit. [Sweep validation](docs/validation.md#15-dab-多工况扫描) |
+| **AC Loss** | With foil on both sides, solve the 2D AC field for a sinusoid or DAB harmonics. Inspect current density and loss per turn. In target-power mode the circuit and AC calculation share external series L and R. |
+| **Design search and validation** | A local Gaussian process proposes winding spacings for FEM and DAB evaluation. **Tasks** records meshes and Newton iterations. Compare two published geometries and an independent 324-point DAB sweep. |
+
+## Generate scope datasets
+
+Use a graphical desktop session and Python 3.10 or later. The walkthrough drives the native UI to create, save and reopen example projects, then exports the results. Use a fresh output directory for each run.
+
+```sh
+cargo build --locked --release -p wl-studio --bin wl-engine
+cargo run --locked --release -p wl-desktop --features walkthrough -- --walkthrough runs/user-test
+python3 -B tools/check_acquisition.py runs/user-test --extended --bundle
+python3 -B tools/check_trigger.py runs/user-test --bundle
+```
+
+The scripts save two archives under `runs/user-test/`. Both include editable projects and standalone checks. Desktop time traces use µs, A and V. Two rows at the same PWM edge give its left and right limits.
+
+`WattLattice-acquisition.zip` covers two full-bridge projects.
+
+| File | Contents |
+| --- | --- |
+| `inverter-raw.csv` | Single-run trace with both sides of switching events |
+| `scope-measurement.csv` | Paired clean and synthetic samples, noise settings and seed |
+| `scope-stream.csv` | Frozen live window with absolute times |
+| `scope-spectrum.csv` | Positive-frequency RMS lines for noisy L1 voltage, frequency spacing and window settings |
+| `turnoff.csv` | L1 current, Q1 voltage and bus terminal voltage with parasitics enabled and synthetic noise off |
+
+`WattLattice-trigger.zip` adds a jittered run (`jitter-raw.csv`) and two L1 zero-crossing captures (`trigger-rise.csv` and `trigger-fall.csv`). The checker reconstructs gate timing from the seed and verifies dead time, circuit equations and trigger positions.
+
+For machine learning, split by independent operating condition. Keep neighboring samples and all noise variants of one record in the same split. These examples are simulations and synthetic measurements without hardware calibration. Check provenance and permissions before release. See [acquisition and spectrum validation](docs/validation.md#18-连续采集寄生参数与频谱).
+
+## Reproduce the desktop checks
+
+With a graphical session, run the following commands for default cases, screenshots and data archives. To recompute a custom schematic, export **Circuits → Export → Circuit input JSON** and substitute that file in the `wl-engine` command. The check scripts expect the built-in examples.
+
+```sh
+cargo run --locked --release -p wl-desktop -- --smoke runs/screens
+python3 tools/check_desktop.py runs/screens --bundle
+cargo run --locked --release -p wl-studio --bin wl-engine < runs/screens/circuit-dab-input.json > runs/screens/dab-recomputed.json
+python3 tools/check_circuit.py runs/screens --bundle
+python3 tools/check_switched.py runs/screens --bundle
+```
+
+- `WattLattice-core-data.zip` includes the project, field solutions, OBJ, CSV and checksums.
+- `WattLattice-circuit-data.zip` includes editable DAB and RLC projects, input and result JSON, waveforms, checks and checksums.
+- `WattLattice-switched-data.zip` covers buck, boost, full bridge and LLC startup from zero initial conditions.
+
+See [schematic validation](docs/validation.md#11-电路原理图与波形验证) and [switching transients](docs/validation.md#12-开关瞬态与工程总览) for model assumptions.
+
+## Recompute the AC field
+
+In a shell with input and output redirection, run the [foil and DAB example](fixtures/ac/foil.json). Results include harmonic currents, primary-referred impedance, per-turn losses and element fields. For sinusoidal excitation set `settings.dab` to `false` and specify the primary RMS current in `sine_rms_a`. Frequency still comes from `window.dab.frequency_hz`.
+
+```sh
+cargo run --locked --release -p wl-studio --bin wl-engine < fixtures/ac/foil.json > ac-results.json
+cargo test --release --locked -p wl-solver --test foil -- --nocapture
+```
+
+Once `runs/screens` exists, `python3 tools/foil_study.py runs/screens` compares three layer sequences at five frequencies in `runs/screens/foil-study`. Run `python3 tools/dab_study.py runs/screens` for six 100 kW DAB cases in `runs/screens/dab-study`, including interleaved windings with matched total series inductance. See [AC field validation](docs/validation.md#10-铜箔窗口的二维交流场).
+
+## Generate an offline report
+
+After the initial dependency download, the report scripts use Python's standard library. Use a new directory for each run.
+
+```sh
+cargo fetch --locked
+python3 tools/reproduce.py runs/demo
+```
+
+Open `runs/demo/report.html` in a browser. The self-contained report compares field maps, currents and peak margins for four precomputed cases, two published geometries and a 324-point DAB sweep.
+
+### Legacy HTML playback
+
+The Chinese-language `studio.html` in the same folder replays saved results. Regenerate it with `python3 tools/studio.py runs/demo`. Try 0.5, 1.5 and 5.0 mm winding spacings to see the peak limit exceeded, the constraint satisfied and the target power out of range. Use `help` for commands such as `gap 2`, `section`, `compare` and `run`. Direct links `studio.html#section` and `studio.html#compare` open the winding and comparison views.
+
+The section drawing uses geometry to scale. The legacy 3D view illustrates assembly relationships only. Field maps share a color scale, comparison values use B − A and unsolved waveforms remain blank. The design assistant compares results using local rules. See the [Lucide license](tools/studio/LICENSE-lucide).
+
+### Browser solver experiment
+
+After generating the report, install the WebAssembly target once and build the local solver page.
+
+```sh
+rustup target add wasm32-unknown-unknown
+python3 tools/studio.py runs/demo --live
+```
+
+Open `runs/demo/studio-live.html` in Chrome. On the magnetic design page edit geometry and mesh settings, then press F5. A Web Worker runs embedded Rust WebAssembly to update meshes, leakage inductance, field maps and the DAB point. Save up to 24 custom cases, export field CSV or pass exported case JSON to `wl-cli`. Reopening a project recomputes saved inputs.
+
+This browser model uses two centered layers, a single rectangular window and an ideal high-permeability boundary. It omits winding ends, saturation, core loss, thermal and insulation effects. The DAB example uses 800 V / 320 V, 50 kHz, a 100 kW target and a 260 A peak limit. Reference cases and the 324-point sweep are independent of geometry edits.
+
+With Python Playwright and Chrome installed, run `python3 tools/check_live.py runs/demo` to compare offline browser and native CLI outputs from the same solver. This tests interface consistency. If you have an independent reference CSV, use `python3 tools/compare_dab.py /path/to/DAB-sweep-324.csv runs/demo/dab/sweep.csv`. The external reference file is not included.
+
+## Edit a design and solve from the CLI
+
+Copy the [synthetic design](fixtures/mft/v1/design.json), edit the unit-labeled JSON fields and substitute the new path below. The frozen commands require a populated Cargo cache.
+
+```sh
+cargo run --frozen -p wl-cli -- validate fixtures/mft/v1/design.json
+cargo run --release --frozen -p wl-cli -- run fixtures/mft/v1/design.json --out runs/my-design
+cargo run --frozen -p wl-cli -- verify runs/my-design
+```
+
+- Layers run left to right. `gap_before_mm` starts at the preceding layer's right edge or the left window wall. `bottom_mm` starts at the bottom. Positive turns denote primary, negative turns secondary.
+- `secondary_offsets_mm` moves all secondary layers. A −1 mm offset reduces the example's 1.5 mm gap to 0.5 mm. `path_mm` specifies effective window, side and end lengths. The example extrudes a single section by 300 mm and omits end windings.
+- `mesh_mm` limits the axis-aligned fine mesh spacing. The coarse mesh uses twice that spacing. The solver enforces bandwidth and memory limits.
+- With the optional `dab` block, total series inductance is primary-referred leakage plus `external_uh`. The [324-point reference](fixtures/dab/v1/case.json) sweeps total series inductance directly.
+- An incomplete run may lack `manifest.json`. The `verify` command checks SHA-256 file integrity. Provenance and physical accuracy require separate validation.
+
+| Output | Contents |
+| --- | --- |
+| `designs.csv` | Leakage inductance, phase shift, peak and RMS current per candidate |
+| `sections.csv` | Segment lengths, mesh sensitivity, energy consistency and node counts |
+| `field.csv` | Flux density vectors in tesla for both triangles of each grid cell with 1 A primary current and balanced ampere-turns |
+| `waveforms.csv` | Periodic waveforms for solved points in seconds and amperes, including switching edges |
+| `sweep.csv` | Independent DAB sweep with over-limit and unbracketed targets |
+
+For this CLI sweep, `PASS` only checks the peak current limit. `PEAK_LIMIT` retains usable waveforms. `NO_PHASE_BRACKET` reports endpoint powers with target metrics blank. `FIELD_ONLY` denotes a field solution alone. These statuses do not establish ZVS, core loss, temperature rise, insulation performance or hardware suitability.
+
+## Development and scope
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
+cargo test --workspace --all-features --locked
+```
+
+The workspace separates diagnostics (`wl-types`), SI models (`wl-physics`), field and circuit solvers (`wl-solver`), convergence checks (`wl-analysis`), manifests and inputs (`wl-project`), material screening (`wl-materials`), application services (`wl-studio`), command-line runs (`wl-cli`) and the desktop interface (`wl-desktop`). The [validation notes](docs/validation.md) cover analytical comparisons, published prototypes and open questions.
+
+Current design search varies winding spacing only. Litz-wire AC loss, multivariable optimization, 3D field solutions and multi-cell SST simulation remain open. Further work includes frequency-dependent DAB coupling, end geometry, material loop calibration and independent hardware validation.
+
+Keep private data outside the repository or under `private/`. Code and dataset licensing and distribution terms remain to be determined.

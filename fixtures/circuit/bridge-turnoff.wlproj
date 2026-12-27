@@ -1,0 +1,379 @@
+{
+  "schema": "wl.desktop.v1",
+  "design": {
+    "width": 22.0,
+    "height": 100.0,
+    "length": 300.0,
+    "edge": 2.0,
+    "np": 20,
+    "ns": 10,
+    "tp": 6.0,
+    "ts": 6.0,
+    "coil": 94.0,
+    "gap": 1.5,
+    "mesh": 0.5,
+    "vin": 800.0,
+    "vout": 320.0,
+    "khz": 50.0,
+    "kw": 100.0,
+    "limit": 260.0,
+    "grade": "N87",
+    "area": 4000.0,
+    "mass": 3.2,
+    "geometry": {
+      "toroid": false,
+      "diameter_mm": 60.0,
+      "wall_mm": 30.0,
+      "radius_mm": 6.0,
+      "gap_mm": 0.0,
+      "mesh_mm": 2.5
+    },
+    "winding": {
+      "order": [
+        "Primary",
+        "Secondary",
+        "Primary",
+        "Primary",
+        "Primary",
+        "Primary",
+        "Primary",
+        "Primary"
+      ],
+      "count": 2,
+      "primary": "Foil",
+      "secondary": "Foil"
+    }
+  },
+  "reference": {
+    "width": 22.0,
+    "height": 100.0,
+    "length": 300.0,
+    "edge": 2.0,
+    "np": 20,
+    "ns": 10,
+    "tp": 6.0,
+    "ts": 6.0,
+    "coil": 94.0,
+    "gap": 2.0,
+    "mesh": 0.5,
+    "vin": 800.0,
+    "vout": 320.0,
+    "khz": 50.0,
+    "kw": 100.0,
+    "limit": 260.0,
+    "grade": "N87",
+    "area": 4000.0,
+    "mass": 3.2,
+    "geometry": {
+      "toroid": false,
+      "diameter_mm": 60.0,
+      "wall_mm": 30.0,
+      "radius_mm": 6.0,
+      "gap_mm": 0.0,
+      "mesh_mm": 2.5
+    },
+    "winding": {
+      "order": [
+        "Primary",
+        "Secondary",
+        "Primary",
+        "Primary",
+        "Primary",
+        "Primary",
+        "Primary",
+        "Primary"
+      ],
+      "count": 2,
+      "primary": "Foil",
+      "secondary": "Foil"
+    }
+  },
+  "view": "Model",
+  "overview": false,
+  "winding_mode": false,
+  "ac_mode": false,
+  "ac": {
+    "temperature_c": 20.0,
+    "fill": 0.9,
+    "resolution": 4,
+    "dab": true,
+    "max_order": 5,
+    "sine_rms_a": 100.0
+  },
+  "circuit_mode": true,
+  "circuit": {
+    "parts": [
+      {
+        "id": 1,
+        "kind": "Source",
+        "x": 65.0,
+        "y": 200.0,
+        "value": 400.0,
+        "rotation": 0,
+        "gate": "High",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 9001,
+        "kind": "Igbt",
+        "x": 260.0,
+        "y": 110.0,
+        "value": 20.0,
+        "rotation": 1,
+        "gate": "High",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 9002,
+        "kind": "Igbt",
+        "x": 260.0,
+        "y": 290.0,
+        "value": 20.0,
+        "rotation": 1,
+        "gate": "Low",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 9003,
+        "kind": "Igbt",
+        "x": 760.0,
+        "y": 110.0,
+        "value": 20.0,
+        "rotation": 1,
+        "gate": "Low",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 9004,
+        "kind": "Igbt",
+        "x": 760.0,
+        "y": 290.0,
+        "value": 20.0,
+        "rotation": 1,
+        "gate": "High",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 2001,
+        "kind": "Inductor",
+        "x": 435.0,
+        "y": 200.0,
+        "value": 120.0,
+        "rotation": 0,
+        "gate": "High",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 3001,
+        "kind": "Resistor",
+        "x": 585.0,
+        "y": 200.0,
+        "value": 8000.0,
+        "rotation": 0,
+        "gate": "High",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 11001,
+        "kind": "Junction",
+        "x": 260.0,
+        "y": 35.0,
+        "value": 0.0,
+        "rotation": 0,
+        "gate": "High",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 11002,
+        "kind": "Junction",
+        "x": 260.0,
+        "y": 365.0,
+        "value": 0.0,
+        "rotation": 0,
+        "gate": "High",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 11003,
+        "kind": "Junction",
+        "x": 260.0,
+        "y": 200.0,
+        "value": 0.0,
+        "rotation": 0,
+        "gate": "High",
+        "phase_deg": 0.0
+      },
+      {
+        "id": 11004,
+        "kind": "Junction",
+        "x": 760.0,
+        "y": 200.0,
+        "value": 0.0,
+        "rotation": 0,
+        "gate": "High",
+        "phase_deg": 0.0
+      }
+    ],
+    "wires": [
+      {
+        "a": {
+          "part": 11001,
+          "port": 0
+        },
+        "b": {
+          "part": 1,
+          "port": 0
+        }
+      },
+      {
+        "a": {
+          "part": 11001,
+          "port": 0
+        },
+        "b": {
+          "part": 9001,
+          "port": 0
+        }
+      },
+      {
+        "a": {
+          "part": 11001,
+          "port": 0
+        },
+        "b": {
+          "part": 9003,
+          "port": 0
+        }
+      },
+      {
+        "a": {
+          "part": 11002,
+          "port": 0
+        },
+        "b": {
+          "part": 1,
+          "port": 1
+        }
+      },
+      {
+        "a": {
+          "part": 11002,
+          "port": 0
+        },
+        "b": {
+          "part": 9002,
+          "port": 1
+        }
+      },
+      {
+        "a": {
+          "part": 11002,
+          "port": 0
+        },
+        "b": {
+          "part": 9004,
+          "port": 1
+        }
+      },
+      {
+        "a": {
+          "part": 11003,
+          "port": 0
+        },
+        "b": {
+          "part": 9001,
+          "port": 1
+        }
+      },
+      {
+        "a": {
+          "part": 11003,
+          "port": 0
+        },
+        "b": {
+          "part": 9002,
+          "port": 0
+        }
+      },
+      {
+        "a": {
+          "part": 11003,
+          "port": 0
+        },
+        "b": {
+          "part": 2001,
+          "port": 0
+        }
+      },
+      {
+        "a": {
+          "part": 11004,
+          "port": 0
+        },
+        "b": {
+          "part": 9003,
+          "port": 1
+        }
+      },
+      {
+        "a": {
+          "part": 11004,
+          "port": 0
+        },
+        "b": {
+          "part": 9004,
+          "port": 0
+        }
+      },
+      {
+        "a": {
+          "part": 11004,
+          "port": 0
+        },
+        "b": {
+          "part": 3001,
+          "port": 1
+        }
+      },
+      {
+        "a": {
+          "part": 2001,
+          "port": 1
+        },
+        "b": {
+          "part": 3001,
+          "port": 0
+        }
+      }
+    ],
+    "manual_phase": false,
+    "phase_deg": 30.0,
+    "duration_us": 26.0,
+    "pwm": {
+      "enabled": true,
+      "frequency_khz": 20.0,
+      "duty_pct": 50.0,
+      "dead_ns": 500.0,
+      "steps_per_period": 200,
+      "current": 2001,
+      "voltage1": 9001,
+      "voltage2": 1,
+      "coss_pf": 2000.0,
+      "bus_nh": 50.0,
+      "bus_mohm": 80.0
+    }
+  },
+  "sweep_settings": {
+    "power": [
+      "720, 800, 880",
+      "320",
+      "50",
+      "100"
+    ],
+    "phase": null
+  },
+  "font": 13,
+  "grid": true,
+  "exploded": false,
+  "gaps": "0.5, 1, 1.5, 2, 3, 4, 5"
+}

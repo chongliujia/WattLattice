@@ -1,0 +1,331 @@
+{} : {} 匝	{} : {} turns
+桥压    原 {}    副 {}	Bridges    Pri {}    Sec {}
+门极高电平    {}	Gates high    {}
+无	None
+电流  {current:.3} A	Current  {current:.3} A
+{hint}。门极指令由 PWM、相位和死区决定，器件实际电流需用探针测量。	{hint}. PWM, phase and dead time set the gate commands. Probe the device to measure its actual current.
+示波器游标   {time:.3} µs     {hint}	Scope cursor   {time:.3} µs     {hint}
+{} · 点击接线，拖动外框移位	{} · Click to wire, drag the outline to move
+D 漏极	D Drain
+S 源极	S Source
+C 集电极	C Collector
+E 发射极	E Emitter
+A 阳极	A Anode
+K 阴极	K Cathode
+{} · 端口 {}	{} · Port {}
+已取消接线	Wiring canceled
+请选择另一个元件的端口	Choose a port on a different component
+最多添加 128 条导线	Up to 128 wires
+这两个端口已直接相连	These ports are already connected directly
+端口已有连接，选中导线后按 Delete 断开	Port in use. Select its wire and press Delete to disconnect.
+端口已删除	Port removed
+已连接  {}  与  {}	Connected  {}  to  {}
+已选中接线点，可继续接线或拖动外框移位	Junction selected. Connect a wire or drag the outline to move.
+已选中导线，按 Delete 断开	Wire selected. Press Delete to disconnect.
+请选择另一端口，按 Esc 取消	Select another port or press Esc to cancel
+最多添加 64 个元件	Up to 64 components
+元件间距不足，请在空白处放置	Too close to another component. Choose an empty spot.
+已插入接线点 {}，可从圆点引出支路	Junction {} added. Start a branch at the dot.
+已添加  {}  {}	Added  {}  {}
+元件重叠，已恢复原位	Overlap detected. Original position restored.
+从元件库拖入第一个元件	Drag a component from the library
+也可以先点选元件，再单击画布放置	Or select one, then click the canvas to place it
+正向 H	Normal H
+互补 L	Inverse L
+连续仿真线程中断	Live simulation stopped unexpectedly
+尚未采集到数据	No samples yet
+继续	Resume
+暂停	Pause
+切换连续采集的显示速度	Change live display speed
+采集已暂停	Paused
+持续积分	Running
+选择一屏的时间跨度。1× 下每屏约 5 秒，仿真步长和测量采样率保持不变。	Select the time span per screen. At 1× a sweep takes about 5 seconds. The solver step and sample rate stay the same.
+等待首批样本	Waiting for samples
+请先仿真当前电路	Run the current circuit first
+请先开始连续采集	Start live acquisition first
+未知电路导出格式	Unknown circuit export format
+请先添加元件，或选择电路模板	Add a component or select a circuit template
+电路 #{number:03}    {e}	Circuit #{number:03}    {e}
+电路 #{number:03}    {} 个元件    {} 条导线	Circuit #{number:03}    {} parts    {} wires
+仿真线程中断	Simulation stopped unexpectedly
+仿真已取消	Simulation canceled
+仿真完成，峰值超限	Done, peak limit exceeded
+仿真完成	Simulation complete
+电路 #{:03}    {}    {:.2} ms	Circuit #{:03}    {}    {:.2} ms
+请先应用有效的示波器噪声设置	Apply valid scope noise settings first
+含噪	Noisy
+噪声	Noise
+全程	Full
+原始	Raw
+求解器原始波形	Original solver waveform
+均匀采样后的合成测量值	Synthetic measurement at uniform time intervals
+噪声分量	Noise
+含噪值减去同一时刻的干净采样值	Noisy value minus the clean sample at the same time
+噪声无效	Invalid
+噪声设置	Noise setup
+设置示波器底噪与开关沿振铃，仅影响显示和含噪 CSV	Set noise floor and edge ringing for the scope and noisy CSV only
+合成测量	Synthetic measurement
+仅影响示波器和含噪导出	Applies to scope and noisy export only
+当前显示原始波形。{e}	Showing the raw waveform. {e}
+采样率	Sample rate
+电流底噪 RMS	I noise RMS
+电压底噪 RMS	V noise RMS
+电压振铃系数	V ringing
+振铃频率	Ring frequency
+衰减时间常数	Decay time
+随机种子	Seed
+换一组种子	New seed
+示例参数	Defaults
+独立高斯底噪。电压振铃按开关沿跳变量的百分比叠加，设为 0 可关闭。参数为示例，未做硬件标定。	Independent Gaussian noise. Ringing is a percentage of the voltage step. Set to 0 to disable. Example values lack hardware calibration.
+应用并回放	Apply
+关闭噪声	Noise off
+取消	Cancel
+合成测量    ·    含噪采样	Synthetic    ·    Noisy samples
+采样点数	Samples
+电压跳变时刻	Voltage edges
+电流峰值	Peak current
+电流有效值	RMS current
+重播	Replay
+空格键切换播放和暂停。回放整段仿真记录，1× 用时约 5 秒。	Press Space to pause or resume. At 1× the full record plays in about 5 seconds.
+全览	Full
+立即查看完整波形，保留所有采样点	Show all samples in the complete waveform
+循环	Loop
+从头反复回放本次记录，不追加仿真时长	Repeat this record from the start without extending the simulation
+切换回放速度   0.25× / 0.5× / 1× / 2×	Playback speed   0.25× / 0.5× / 1× / 2×
+回放	Play
+定格	Hold
+拖动定位仿真时刻，暂停检查波形与原理图	Drag to pause at a simulation time and inspect the waveforms and schematic
+定位下一处 PWM 命令跳变，放大时间轴并固定游标	Zoom to the next PWM command edge and pin the cursor
+下一沿	Next edge
+{}峰值  {} A      有效值  {} A	{} peak  {} A      RMS  {} A
+单击固定游标    ·    右键清除    ·    滚轮缩放	Click to pin    ·    Right-click to clear    ·    Scroll to zoom
+原边桥	Pri bridge
+副边折算	Sec referred
+阶跃源	Step input
+电容电压	Cap voltage
+{name}    单击显示或隐藏，保留至少一个通道	{name}    Click to show or hide. Keep at least one channel visible.
+缩小时间轴	Zoom out in time
+放大时间轴	Zoom in on time
+复位	Reset
+双击波形复位时间轴和游标	Double-click the plot to reset the time axis and cursors
+原始仿真	Simulation
+合成含噪	Synthetic
+请先查看当前记录的频谱	Open the spectrum for this record first
+当前记录没有可用频点	No frequency bins available
+主峰	Peak
+恢复全频范围，定位幅值最大的交流频点	Restore the full range and select the largest AC line
+奈奎斯特频率低于 150 kHz，无法覆盖初筛频段	Nyquist frequency below 150 kHz. EMI band unavailable.
+150 kHz 至 30 MHz 范围内无可用交流谱峰	No AC peaks from 150 kHz to 30 MHz
+定位 150 kHz 至 30 MHz 内的最高谱线，受采样带宽限制。仅用于仿真筛查，不能判定合规。	Find the largest line from 150 kHz to 30 MHz within the sampled bandwidth. Simulation screening only. No compliance assessment.
+EMI 初筛	EMI scan
+对数频轴	Log axis
+切换线性与对数频率刻度	Switch between linear and logarithmic frequency scales
+频谱 CSV	FFT CSV
+导出当前通道完整的单边频谱，包含数据来源和测点	Export the selected channel's full one-sided spectrum with source and probe details
+无交流谱峰	No AC peak
+已锁定   {txt}	Pinned   {txt}
+Hann    ·    Δf {}    ·    非合规测试	Hann    ·    Δf {}    ·    Screening only
+非合规测试	Screening only
+EMI 频段谱峰	EMI band peaks
+全频段谱峰	All peaks
+点击定位	Click to locate
+锁定游标	Pinned cursor
+游标读数	Cursor
+EMI    ·    未覆盖 150 kHz	EMI    ·    Below 150 kHz
+EMI    150 kHz 至 {}	EMI    150 kHz to {}
+无可用谱峰	No peaks
+仅作频段初筛，非合规测试	Screening only, no compliance test
+重采样	Resampled
+样本数    {}    ·    已去直流	{} samples    ·    DC removed
+单击锁定，右键取消	Click to pin, right-click to clear
+滚轮缩放，双击复位	Scroll to zoom, double-click to reset
+谱线幅值为单边 RMS。	One-sided RMS amplitudes.
+可能存在混叠和频谱泄漏。	Aliasing and leakage possible.
+从模板开始	Start from a template
+载入后自动仿真，可撤销	Runs on load. Undo available.
+单移相稳态	Steady-state SPS
+降压开关瞬态	Buck transient
+升压开关瞬态	Boost transient
+互补 PWM 驱动	Complementary PWM
+隔离谐振变换	Isolated resonant
+串联阶跃响应	Series step response
+电路模板     	Templates\s\s\s\s\s
+替换当前电路，可撤销	Replaces the current circuit. Undo available.
+编辑工程变压器绕组	Edit project transformer windings
+工况扫描	DAB sweep
+电压	Voltage
+按当前原理图扫描电压、频率和功率或移相角	Sweep voltage, frequency and power or phase shift for the current circuit
+勾选后按通用电路求解。取消勾选可自动识别串联 RLC 或 DAB 专用模块。	Enable the general circuit solver. Clear to detect series RLC and DAB circuits automatically.
+取消仿真	Stop
+运行仿真    F5	Run    F5
+请先添加元件或选择模板	Add a component or choose a template
+导出     	Export\s\s\s\s\s
+检查连线	Check
+添加元件后可检查连线	Add components to check wiring
+连线检查通过	Wiring passed
+参数与仿真结果	Parameters and results
+电路模板	Templates
+示波器	Scope
+元件库	Library
+原边峰值 {:.2} A   ·   超限 {:.2} A	Primary peak {:.2} A   ·   Over by {:.2} A
+适应画布	Fit to canvas
+背景网格	Grid
+删除	Delete
+删除选中的元件或导线    Delete	Delete selected component or wire    Delete
+旋转	Rotate
+顺时针旋转选中元件 90°    R	Rotate selection 90° clockwise    R
+请先选择可旋转的元件	Select a component to rotate
+已删除，可撤销	Deleted. Undo available.
+绘图指南	Getting started
+参数与结果	Parameters & results
+{} 个元件    {} 条导线	{} parts    {} wires
+电源与接线	Sources & wiring
+功率器件	Power devices
+无源元件	Passives
+DAB 专用	DAB only
+工程变压器	Transformer
+电压源，DAB 使用工程输入电压	Voltage source. DAB uses the project input voltage.
+DAB 的恒压输出端	Constant-voltage output of a DAB
+理想全桥，50% 占空比，单移相控制	Ideal full bridge, 50% duty, single phase shift
+直接使用本工程的绕组、匝比和窗口漏感	Uses the project windings, turns ratio and window leakage inductance
+可在开关网络中连接，也可在 DAB 交流侧或 RLC 回路中串联	Connect to a switched network or in series on the DAB AC side or in an RLC loop
+电容，初始电压为零	Capacitor, initially discharged
+接线点可连接多条导线，拖到导线上可增加支路	Join several wires at a junction. Drag it onto a wire to add a branch.
+MOSFET，带体二极管，可设置 PWM 和导通电阻	MOSFET with body diode, adjustable PWM and on-resistance
+IGBT，带反并联二极管，可设置 PWM 和导通电阻	IGBT with antiparallel diode, adjustable PWM and on-resistance
+二极管，可设置正向压降	Diode with adjustable forward drop
+拖入元件，点击两个端口接线。用接线点创建分支，按 R 旋转元件。	Drag in parts. Click two ports to wire. Branch via junctions. Press R to rotate.
+1    放置元件	1    Place components
+从元件库拖入直流电源、开关和负载。点击元件修改参数，按 R 旋转。	Drag in a DC source, switches and a load. Click a component to edit it. Press R to rotate.
+2    连接端口	2    Connect ports
+依次点击两个橙色端口。将接线点拖到导线上可以引出支路。	Click two orange ports in sequence. Drag a junction onto a wire to add a branch.
+3    运行仿真	3    Run simulation
+完成接线后点击「检查连线」，按 F5 运行。示波器会显示电流和电压波形。	Click Check after wiring and press F5 to run. The scope shows current and voltage.
+输入电压	Input voltage
+直流电压	DC voltage
+导通电阻	On-resistance
+驱动	Drive
+正向 PWM	Normal
+互补	Inverse
+相位偏移	Phase offset
+正向压降	Forward drop
+连接到该点的导线属于同一电气节点。	All wires here share one electrical node.
+阶跃电压	Step voltage
+输出电压	Output voltage
+绕组排列	Layer order
+层间距	Layer gap
+编辑绕组	Windings
+查看模型	Model
+占空比	Duty cycle
+开关模型	Switch model
+理想开关	Ideal switch
+元件属性	Properties
+选中元件编辑参数。拖入元件后，依次点击两个端口接线。	Select a component to edit it. After placing parts, click two ports to wire them.
+DAB    单移相控制	DAB    Single phase shift
+指定移相角	Set phase
+移相角	Phase shift
+开关频率	Switching freq.
+峰值限制	Peak limit
+PWM 与瞬态仿真	PWM & transients
+死区时间	Dead time
+每周期步数	Steps/cycle
+步	steps
+仿真时长	Duration
+示波器通道	Scope channels
+自动	Auto
+开关与母排寄生参数	Switch & bus parasitics
+最大步长	Max step
+零表示关闭。每只功率开关并联相同的固定电容，母排电感和电阻串联在首个直流源正端。	Set to zero to disable. Each switch has the same fixed parallel capacitance. Bus inductance and resistance are in series with the first DC source's positive terminal.
+阶跃响应	Step response
+初始电流	Initial current
+初始电容电压	Initial cap. V
+首段仿真    ·    原始波形	First block    ·    Raw
+仿真结果    ·    原始波形	Results    ·    Raw
+全程测量	Full record
+仿真结果	Results
+输出功率	Output power
+原边峰值超限	Peak excess
+原边峰值裕量	Peak margin
+相对 {} kW	At {} kW
+功率方向	Power flow
+副边 → 原边	Sec → Pri
+FEM 漏感	FEM leakage L
+末周期测量    ·    {:.3} µs	Last cycle    ·    {:.3} µs
+{i} 有效值	{i} RMS
+{v} 平均电压	{v} mean
+{v} 电压峰峰值	{v} pk-pk
+均压较上周期	Mean Δ vs. prior
+按末周期波形积分，尚未判定稳态。	Integrated over the last cycle. Steady state unverified.
+仿真时长不足一个周期，请延长后复算。	Less than one cycle. Increase duration and rerun.
+全程积分步数	Total steps
+总串联电感	Total series L
+总串联电阻	Total series R
+串联电阻损耗	Series R loss
+电压 2 末值	Final V2
+电容末端电压	Final cap. V
+模型范围	Model limits
+磁件页与铜损页使用目标功率参考工况，不包含指定移相角和外接阻抗。	Magnetics and AC loss use the target power reference without the specified phase shift or external impedance.
+交流铜损页的 DAB 谐波计入外接阻抗。磁件页参考波形仅使用漏感。	AC loss includes external impedance in DAB harmonics. The magnetics reference uses leakage inductance alone.
+工程变压器提供匝比与漏感。磁件页的 DAB 工况独立计算。	The project supplies turns ratio and leakage inductance. Magnetics computes its own DAB operating point.
+按 PWM 边沿分步，采用分段线性开关模型。未建模非线性结电容、反向恢复和栅极驱动。	Steps align with PWM edges. The piecewise-linear switch model omits nonlinear junction capacitance, reverse recovery and gate drive.
+理想双全桥，参数折算至原边。漏感由当前绕组的静磁场求得。未计入交流铜损、铁损和开关损耗。	Ideal dual bridges referred to primary. The winding magnetostatic field sets leakage inductance. AC copper, core and switching losses are omitted.
+单一串联回路，电容电压为所有串联电容的电压之和。有效值取所选仿真时段。	Single series loop. Capacitor voltage sums all series capacitors. RMS covers the selected time span.
+等待添加元件，或从电路模板开始	Add components or start from a circuit template
+添加直流电源后，点击两个橙色端口接线	Add a DC source, then click two orange ports to wire
+继续添加负载，点击两个橙色端口接线	Add a load, then click two orange ports to wire
+依次点击两个橙色端口，或从一个端口拖到另一个端口	Click two orange ports in sequence or drag between them
+连线检查通过，按 F5 运行仿真	Wiring passed. Press F5 to run.
+电路或工程参数已修改，按 F5 重新仿真	Circuit or project parameters changed. Press F5 to rerun.
+正在仿真    ·    {}	Running    ·    {}
+{}    ·    {:.2} ms    ·    {} 个采样点	{}    ·    {:.2} ms    ·    {} samples
+单击画布放置{}    ·    Esc 退出	Click to place {}    ·    Esc to exit
+连续仿真    ·    窗口 CSV 保存当前显示的样本，右栏统计和顶部导出保留首段结果	Live    ·    Window CSV saves visible samples. The sidebar and top export use the first block.
+频谱分析    ·    使用本次仿真的完整记录	Spectrum    ·    Full simulation record
+仿真 #{:03}    ·    {text}	Run #{:03}    ·    {text}
+MNA    ·    开关瞬态	MNA    ·    Switching
+DAB    ·    单移相稳态	DAB    ·    SPS steady state
+RLC    ·    零初值阶跃	RLC    ·    Zero-state step
+回放本次仿真，支持缩放和双游标	Replay this simulation with zoom and dual cursors
+连续	Live
+从启动开始连续求解，保留电路状态与采样时钟。离开本页停止采集。	Run continuously from startup, retaining circuit state and sampling clock. Leaving this view stops acquisition.
+频谱	FFT
+对本次仿真的完整记录做 FFT。离开连续模式会停止采集。	FFT of the full simulation record. Leaving Live stops acquisition.
+仿真过程	Timing
+原边峰值超限   ·   {:.2} ms	Peak limit exceeded   ·   {:.2} ms
+#{:03}   求解 {:.2} ms	#{:03}   Solve {:.2} ms
+待仿真	Ready
+还原	Restore
+展开	Expand
+窗口 CSV	Window CSV
+定格并导出当前窗口的已采样数据，使用绝对仿真时间	Freeze and export the samples in view with absolute simulation time
+含噪 CSV	Noisy CSV
+波形 CSV	Trace CSV
+导出同一时间轴上的干净采样、合成测量和参数。原始波形可从顶部导出。	Export clean and synthetic samples on the same time grid with settings. Use the top export for raw data.
+导出求解器原始波形	Export the raw solver waveform
+触发	Trigger
+设置触发通道、边沿、电平和余辉	Set the trigger source, edge, level and display persistence
+边沿触发	Edge trigger
+预触发 20%	20% pretrigger
+自由滚动	Free run
+上升沿	Rising
+下降沿	Falling
+触发源	Source
+触发电平	Level
+零电平	Zero
+幅值中点	Midpoint
+取单次仿真所选通道最大值与最小值的中点	Set the level halfway between the minimum and maximum of this channel in the single run
+保留余辉	Display persistence
+余辉叠加最近的触发记录。窗口 CSV 只保存当前帧，时间为绝对仿真时间。	Persistence overlays recent captures. Window CSV saves only the latest capture with absolute simulation time.
+完成	Done
+余辉	Persist
+叠加最近的触发记录，越早的记录越淡	Overlay recent captures. Older traces appear fainter.
+先选择上升沿或下降沿触发	Select Rising or Falling first
+等待触发	Armed
+已触发	Triggered
+周期抖动上限	Max jitter
+抖动种子	Jitter seed
+每周期偏差限制在设定值以内。各管共用时钟，死区保持固定。零表示关闭。	This value limits the deviation of each period. Switches share a clock and fixed dead time. Set to zero to disable.
+末段测量    ·    {:.3} µs	Last segment    ·    {:.3} µs
+均压较上一段	Mean Δ vs. prior
+抖动已启用，按标称周期长度积分。	Jitter enabled. Integration spans one nominal period.
+等待完整触发窗口	Waiting for a complete trigger capture

@@ -1,0 +1,50 @@
+{
+  "schema": "wl.ac-foil.v1",
+  "window": {
+    "schema": "wl.window.v1",
+    "width_mm": 22,
+    "height_mm": 100,
+    "path_mm": [
+      300,
+      0,
+      0
+    ],
+    "mesh_mm": 0.5,
+    "secondary_offsets_mm": [
+      0
+    ],
+    "layers": [
+      {
+        "turns": 20,
+        "gap_before_mm": 2,
+        "thickness_mm": 6,
+        "height_mm": 94,
+        "bottom_mm": 3
+      },
+      {
+        "turns": -10,
+        "gap_before_mm": 1.5,
+        "thickness_mm": 6,
+        "height_mm": 94,
+        "bottom_mm": 3
+      }
+    ],
+    "dab": {
+      "vin_v": 800,
+      "vout_v": 320,
+      "frequency_hz": 50000,
+      "target_w": 100000,
+      "peak_limit_a": 260,
+      "external_uh": 0,
+      "resistance_mohm": 0
+    }
+  },
+  "settings": {
+    "temperature_c": 20.0,
+    "fill": 0.9,
+    "resolution": 4,
+    "dab": true,
+    "max_order": 5,
+    "sine_rms_a": 100.0
+  }
+}

@@ -1,0 +1,24 @@
+[workspace]
+members = ["crates/*", "desktop"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+
+[workspace.dependencies]
+wl-materials = { path = "crates/wl-materials" }
+wl-types = { path = "crates/wl-types" }
+wl-physics = { path = "crates/wl-physics" }
+wl-solver = { path = "crates/wl-solver" }
+wl-analysis = { path = "crates/wl-analysis" }
+wl-project = { path = "crates/wl-project" }
+serde = { version = "1", features = ["derive"] }
+# Keep exported floating-point waveforms reproducible after JSON import.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

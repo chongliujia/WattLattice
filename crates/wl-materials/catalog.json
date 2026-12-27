@@ -1,0 +1,32 @@
+[
+  {
+    "id": "N87",
+    "vendor": "TDK",
+    "mu_i_25": 2200,
+    "bs_25_mt": 490,
+    "bs_100_mt": 390,
+    "loss_kw_m3": [
+      57,
+      375,
+      390,
+      215
+    ],
+    "datasheet": "https://www.tdk-electronics.tdk.com/download/540216/d6940b239127a8bab71b22168746021b/pdf-n87.pdf",
+    "model": "https://www.netl.doe.gov/projects/files/mnznferritematerialepcosn87_093018.pdf"
+  },
+  {
+    "id": "N97",
+    "vendor": "TDK",
+    "mu_i_25": 2300,
+    "bs_25_mt": 510,
+    "bs_100_mt": 410,
+    "loss_kw_m3": [
+      45,
+      300,
+      340,
+      205
+    ],
+    "datasheet": "https://www.tdk-electronics.tdk.com/download/540220/81166f0de556e5b6a94db7793daed936/pdf-n97.pdf",
+    "model": null
+  }
+]

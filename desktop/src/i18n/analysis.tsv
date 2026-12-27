@@ -1,0 +1,342 @@
+瞬态矩阵运算量超出预算，请缩短仿真时长或简化网络	Matrix work limit exceeded. Shorten the run or simplify the network.
+瞬态矩阵奇异或病态，请检查变压器两侧回路、阻抗与步长	Singular or ill-conditioned matrix. Check both transformer loops, impedances and time step.
+开关 RC 时间常数低于当前时间分辨率，请缩短仿真时长	Switch RC time constant is below time resolution. Shorten the run.
+瞬态解超出数值范围，请检查元件值和步长	Transient overflow. Check component values and time step.
+理想电源电压约束失去精度，请检查悬空节点或过高的共模电压	Source voltage constraint lost precision. Check floating nodes and common-mode voltage.
+二极管状态或节点电流未收敛，请检查短路、导通电阻并减小步长	Diode states or KCL did not converge. Check shorts and on-resistance, then reduce the time step.
+电容零初压与理想电压源冲突，请在充电路径串联电阻或电感	Zero initial capacitor voltage conflicts with an ideal source. Add series R or L in the charging path.
+理想电压源形成闭环或并联，支路电流不唯一	Ideal voltage sources form a loop or are in parallel. Branch currents are indeterminate.
+电压探针跨越了彼此隔离的电路，请在同侧选择两个节点	Probe spans isolated circuits. Choose two nodes on the same side.
+瞬态求解支持 2 至 64 个节点、1 至 64 条支路	Transient limits are 2–64 nodes and 1–64 branches.
+电流或电压探针越界	Current or voltage probe out of range.
+仿真时长和最大步长应在 1 ps 至 1000 s 之间	Duration and max step must be 1 ps to 1000 s.
+第 {} 条支路的端点短接或越界	Branch {} terminals are shorted or out of range.
+第 {} 条支路的参数、PWM 脉宽或死区无效	Branch {} has invalid parameters, pulse width or dead time.
+预计超过 200000 步，请缩短时长或增大步长（每个 PWM 周期至少 40 步）	Over 200000 steps expected. Shorten the run or increase the step. Keep at least 40 steps per PWM cycle.
+预计矩阵运算量超出预算，请缩短仿真时长或简化网络	Matrix work estimate exceeds budget. Shorten the run or simplify the network.
+连续仿真已达到时间分辨率上限	Continuous simulation reached the time resolution limit.
+求解已取消	Solve canceled
+PWM 边沿间隔低于时间分辨率	PWM edges are too close for the time resolution.
+对齐 PWM 边沿后超过 200000 步，请缩短仿真时长	Over 200000 steps after PWM alignment. Shorten the run.
+瞬态波形超出数值范围	Transient waveform overflow
+交流铜损参数超出支持范围	AC copper loss settings out of range
+未知铜箔算例版本	Unknown foil case version
+需要窗口几何	Window geometry required
+仅支持单个矩形窗口的直段	Only the straight section of one rectangular window is supported.
+请提供激励频率	Enter excitation frequency.
+当前交流模型最多支持 128 匝铜箔	AC model supports up to 128 foil turns.
+DAB 目标功率未夹根，可改用正弦电流	DAB target out of range. Try sine current.
+无 DAB 电流	No DAB current
+没有非零激励电流	No nonzero excitation current
+交流网格超出计算预算，请降低网格精度、频率或谐波上限	AC mesh exceeds budget. Coarsen the mesh or reduce frequency or harmonic order.
+漏感拟合失败，请检查间距	Leakage fit failed. Check spacing.
+需要 2 至 63 个有效间距样本	Need 2–63 valid spacing samples.
+可搜索的间距范围不足	Spacing search range too small
+候选间距已穷尽	No spacing candidates left
+有效截面积必须为正值	Effective area must be positive.
+绕组超出磁芯窗口	Winding extends beyond core window.
+只能导出完整且无圆角干涉的装配	Export requires a complete assembly with clearance at all rounded corners.
+连续采集需要 MNA 瞬态电路	Continuous acquisition requires an MNA transient circuit.
+电流底噪 (mA)	Current noise (mA)
+电压底噪 (mV)	Voltage noise (mV)
+采样率 (MS/s)	Sample rate (MS/s)
+振铃系数 (%)	Ringing (%)
+振铃频率 (MHz)	Ring freq. (MHz)
+衰减时间常数 (ns)	Decay time (ns)
+{name} 应在 {low} 至 {high} 之间	{name} must be between {low} and {high}.
+采样率须大于振铃频率的 2 倍，请提高采样率或关闭振铃	Sample rate must exceed twice the ringing frequency. Raise the rate or disable ringing.
+原始波形须包含至少两行有限数值，时间不能倒退	Need two or more finite samples in nondecreasing time order.
+超过 {MAX_SAMPLES} 个采样点，请降低采样率或缩短仿真时长	Over {MAX_SAMPLES} samples. Reduce sample rate or duration.
+不足两个采样点，请提高采样率或延长仿真时长	Fewer than two samples. Raise sample rate or extend the run.
+原边电流	Primary current
+原边桥电压	Primary bridge voltage
+副边桥电压折算至原边	Secondary bridge voltage referred to primary
+串联电流	Series current
+电源电压	Supply voltage
+电容组电压	Capacitor bank voltage
+电流	Current
+电压 1	Voltage 1
+电压 2	Voltage 2
+连续采样点数超限	Continuous sample limit exceeded
+时间分辨率不足，请降低采样率	Insufficient time resolution. Reduce sample rate.
+采样数据超出数值范围，请检查电路与噪声设置	Sample overflow. Check circuit and noise settings.
+采样电流有效值超出数值范围	Sampled RMS current overflow
+{name}需要 1 至 {MAX_AXIS} 个数值	{name} requires 1 to {MAX_AXIS} values.
+{name}应在 {low} 至 {high} 之间	{name} must be between {low} and {high}.
+{name}中存在重复值 {value}	{name} contains a duplicate value {value}.
+未知的 DAB 扫描或电路算例版本	Unknown DAB sweep or circuit version
+工况扫描需要 DAB 电路	Operating sweep requires a DAB circuit.
+输入电压 (V)	Input voltage (V)
+输出电压 (V)	Output voltage (V)
+开关频率 (kHz)	Switching freq. (kHz)
+原副边电荷等效电容和死区时间须为正数，换流电流阈值须在数值范围内	Both charge-equivalent capacitances and dead time must be positive, with finite current thresholds.
+死区时间必须小于 {fastest} kHz 下的半周期 {} ns	At {fastest} kHz, dead time must be below the half-period of {} ns.
+移相角 (°)	Phase shift (°)
+目标功率 (kW)	Target (kW)
+共 {total} 个工况，最多支持 {MAX_POINTS} 个	{total} points exceed the limit of {MAX_POINTS}.
+缺少 DAB 工程工况	Missing DAB operating point
+{vin_v}/{vout_v} V，{frequency_khz} kHz，90° 求解失败，{e}	{vin_v}/{vout_v} V, {frequency_khz} kHz, 90° solve failed. {e}
+工况 {} 求解失败，{e}	Point {} failed. {e}
+工况 {} 换流检查失败，{e}	Point {} commutation check failed. {e}
+频率应在 0.001 至 10000 kHz，每周期 40 至 10000 步	Use 0.001–10000 kHz and 40–10000 steps per cycle.
+占空比应在 0 至 100 %，死区应非负且短于导通与关断时间	Duty must be 0–100%. Dead time must be nonnegative and shorter than both on and off intervals.
+仿真时长应在 0.001 至 1e9 µs 之间	Duration must be 0.001 to 1e9 µs.
+{} 是 DAB 专用模块，开关网络请使用分立器件和直流电源	{} is for DAB only. Use discrete switches and a DC source for MNA.
+缺少直流电源，首个电源负极用作参考点	Add a DC source. The first source's negative terminal is the reference.
+{} 的两端被导线短接，请检查接线点	{} terminals are shorted. Check junctions.
+导通电流（不含 Coss）	Conduction current (excl. Coss)
+{} 电压	{} voltage
+{} 自连短路，请断开导线	{} is connected to itself. Remove the wire.
+{} 端口 {} 重复接线，分支请使用接线点	{} port {} has multiple wires. Use a junction.
+{} 端口 {} 开路，请补全连线	{} port {} is open. Complete the wiring.
+{} 属于孤立支路，请接入主电路	{} is isolated. Connect it to the main circuit.
+{} 所在线路未接到其他器件	{} is not connected to another device.
+开关 Coss	Switch Coss
+母排电感	Bus inductance
+母排电阻	Bus resistance
+{name} 应为零或在 {min} 至 1e6 {unit} 之间	{name} must be zero or between {min} and 1e6 {unit}.
+Coss 需要 MOSFET 或 IGBT，请添加功率开关或将 Coss 置零	Coss requires a MOSFET or IGBT. Add a switch or set Coss to zero.
+母排 LC 振荡所需步长小于 1 ps，请检查寄生参数及单位	Bus LC resonance requires a step below 1 ps. Check parasitics and units.
+母排电感直接馈入开关，关断时缺少续流路径，请设置 Coss 或在母排侧接入支撑电容	No current path at turn-off for the bus inductor. Set Coss or add a DC-link capacitor.
+{} 的驱动相位应在 ±36000° 内	{} gate phase must be within ±36000°.
+{} 不是开关网络支路	{} is not a switched-network branch.
+{name}测量支路 {id} 不存在或是接线点，请重新选择	{name} probe {id} is missing or on a junction. Select another branch.
+构建节点	Build nodes
+MNA 瞬态	MNA transient
+瞬态 {}%	Transient {}%
+生成波形	Generate traces
+空白原理图	Blank schematic
+降压变换  /  Buck	Buck converter
+升压变换  /  Boost	Boost converter
+全桥逆变  /  IGBT	Full bridge  /  IGBT
+半桥谐振  /  LLC	Half bridge  /  LLC
+开关网络  /  MNA	Switched  /  MNA
+双有源桥  /  DAB	Dual bridge  /  DAB
+串联电路  /  RLC	Series  /  RLC
+电路最多支持 64 个元件和 128 条连线	Circuits support up to 64 components and 128 wires.
+移相角、仿真时长和 PWM 参数必须为有限数值	Phase shift, duration and PWM settings must be finite.
+{} 的元件编号为零、重复或与已有标号冲突	{} has a zero or duplicate ID or a conflicting label.
+{} 坐标超出画布范围或参数无效	{} is out of bounds or has invalid parameters.
+连线指向不存在的元件，编号 {}	Wire references missing component {}.
+编号 {} 的{}没有端口 {}	ID {} ({}) has no port {}.
+缺少{}，请添加后连线	Add and connect the missing {}.
+{} 和 {} 重复，当前模式只支持一个{}	{} and {} conflict. This mode allows only one {}.
+开关与母排寄生参数仅用于 MNA 瞬态，请启用开关网络或将寄生参数置零	Switch and bus parasitics require MNA. Enable MNA or set parasitics to zero.
+单移相角必须在 −90° 至 90° 之间	Phase shift must be between −90° and 90°.
+阶跃仿真时长应在 0.001 至 1e9 µs 之间	Step response duration must be 0.001 to 1e9 µs.
+串联 RLC 回路需要正电容且总电感至少为 1e−6 µH	Series RLC requires positive capacitance and at least 1e−6 µH total inductance.
+{} 位于孤立支路，未接入主回路	{} is isolated from the main loop.
+{} 的取值应在 {min} 至 {max} {units} 之间	{} must be between {min} and {max} {units}.
+{} 有重复接线或分叉，每个端口只能连接一条导线	{} has a branch or duplicate wire. Use one wire per port.
+孤立元件 {} 尚未接线	Isolated component {} is unwired.
+{} 开路，请补全连线	{} is open. Complete the wiring.
+左上 +	Top left +
+左下 −	Bottom left −
+右上 +	Top right +
+右下 −	Bottom right −
+正极	Positive
+负极	Negative
+左端	Left
+右端	Right
+直流侧接线错误，{} 应直接连接 {}，串联元件请置于交流侧	DC wiring error. Connect {} directly to {}. Move series parts to the AC side.
+DAB 暂不支持串联电容 {}，请移除或改用 RLC 模式	DAB does not support series capacitor {}. Remove it or use RLC mode.
+{} 接到 {}，应通往 {}，请检查极性或短路	{} connects to {} instead of {}. Check polarity and shorts.
+{} 被回路重复经过，请检查短路或分支	Loop traverses {} twice. Check shorts and branches.
+振荡超过 64 个周期，波形会欠采样，请将时长缩短至 {:.5} µs 以内	Over 64 cycles would undersample the waveform. Reduce duration to {:.5} µs or less.
+RLC 瞬态	RLC transient
+RLC 瞬态超出数值范围，请检查元件值或时长	RLC transient overflow. Check components and duration.
+直流电源	DC source
+原边全桥	Primary bridge
+电感	Inductor
+电阻	Resistor
+变压器	Transformer
+副边全桥	Secondary bridge
+输出母线	Output bus
+电容	Capacitor
+二极管	Diode
+接线点	Junction
+外接串联阻抗仅适用于 DAB 原理图	External series impedance requires a DAB schematic.
+变压器匝比必须为有限正数	Transformer turns ratio must be finite and positive.
+折算至原边的串联阻抗超出数值范围	Primary-referred series impedance overflow
+未知电路算例版本	Unknown circuit case version
+检查电路	Check circuit
+变压器窗口格式错误，{e}	Invalid transformer window format. {e}
+变压器尺寸或工况无效，{e}	Invalid transformer geometry or operating point. {e}
+电路需要变压器窗口算例	Circuit requires a transformer window case.
+电路仅支持单个未偏移的矩形窗口直段	Use one unshifted straight rectangular window section.
+请将工程附加电感和电阻置零，在电路图中添加串联元件以避免重复计算	Set project L and R additions to zero, then add series parts in the schematic to avoid double counting.
+变压器绕组无效，{e}	Invalid transformer winding. {e}
+窗口路径长度太小	Window path length too small
+窗口粗网格	Coarse window mesh
+窗口细网格	Fine window mesh
+窗口网格超出计算预算，请增大网格步长	Window mesh exceeds budget. Increase mesh size.
+窗口漏感计算失败，{e}	Window leakage solve failed. {e}
+DAB 工作点	DAB operating point
+移相工作点求解失败，{e}	Phase-shift solve failed. {e}
+目标功率求解失败，{e}	Power target solve failed. {e}
+目标功率未夹根，0° 和 90° 时分别为 {:.3} 和 {:.3} kW，请检查串联阻抗或改用手动移相	Target outside the 0° and 90° outputs of {:.3} and {:.3} kW. Check series impedance or set phase manually.
+开关频率或桥臂电压超出数值范围	Switching frequency or bridge voltage out of range
+磁芯网格超出计算预算，请增大磁芯网格步长	Core mesh exceeds budget. Increase mesh size.
+请检查磁芯尺寸和网格步长	Check core dimensions and mesh size.
+环形模型只支持无气隙截面	Toroids require an ungapped section.
+内圆角半径不能超过窗口短边的一半	Inside radius cannot exceed half the shorter window side.
+气隙需要小于右侧直段长度	Gap must be shorter than the straight section on the right.
+未知磁芯算例版本	Unknown core case version
+该材料缺少 B-H 拟合，磁芯场求解仅支持 N87	No B–H fit for this material. Core field solver supports N87 only.
+磁芯激励或截面积无效	Invalid core excitation or cross section
+平均磁通密度超出 N87 曲线，停止外推	Mean flux density outside N87 curve. Extrapolation stopped.
+局部磁通密度超出 N87 曲线，停止外推	Local flux density outside N87 curve. Extrapolation stopped.
+铁氧体	Ferrite
+纳米晶	Nanocrystalline
+请选择电流或电压通道	Select a current or voltage channel.
+频谱数值超出范围，请检查波形幅值	Spectrum overflow. Check waveform amplitude.
+频谱至少需要 {MIN_SAMPLES} 个等间隔采样点，请增加记录时长或减小仿真步长	Need {MIN_SAMPLES} uniform samples for FFT. Extend the run or reduce the time step.
+时间或所选通道含非有限值	Time or channel data contain nonfinite values.
+波形时间必须递增，开关沿允许相同时间	Time must increase except for equal timestamps at switching edges.
+频谱最多支持 {MAX_SAMPLES} 个采样点，请缩短记录时长	FFT supports up to {MAX_SAMPLES} samples. Shorten the record.
+时间分辨率不足，请检查采样时间	Insufficient time resolution. Check sample timing.
+铜箔	Copper foil
+利兹线	Litz wire
+绕组需要 2 至 8 层	Windings require 2–8 layers.
+至少保留一层原边和一层副边	Keep at least one primary and one secondary layer.
+每层至少一匝，请增加匝数或减少层数	Each layer needs a turn. Add turns or remove layers.
+{point}\n原边峰值 {peak:.3} A    裕量 {:+.3} A\n有效值 {rms:.3} A    移相 {phi:.3}°    输出 {:.3} kW{}	{point}\nPrimary peak {peak:.3} A    Margin {:+.3} A\nRMS {rms:.3} A    Phase {phi:.3}°    Output {:.3} kW{}
+{point}\n未找到解    +90° 输出 {:.3} kW	{point}\nNo solution    +90° output {:.3} kW
+工况图	Map
+数据表	Table
+联合	Pass
+未过	Fail
+待判	Review
+未找到解	No solution
+峰值限值内，且原副边均满足换流初筛	Peak within limit and both bridges pass the commutation screen.
+峰值超限，或有一侧未满足换流初筛	Peak exceeds limit or a bridge fails the commutation screen.
+未找到解，或峰值合格但两桥死区重叠	No solution, or peak within limit but dead times overlap.
+在数据表中查看这些工况	Show these points in the table
+两桥换流    ·    电荷估算	Commutation    ·    Charge
+两桥换流    ·    极性条件	Commutation    ·    Polarity
+裕量 A	Margin A
+输入 V	In V
+峰值 {a:.1} A	Peak {a:.1} A
+超限 {:.1} A	Over by {:.1} A
+余量 {:.1} A	Margin {:.1} A
+输入 {} V	Input {} V
+换流裕量	Comm. margin
+换流电流	Comm. current
+零线	Zero
+峰值	Peak
+有效值	RMS
+限值	Limit
+输出 V	Out V
+频率 kHz	Freq. kHz
+指定 °	Set °
+目标 kW	Set kW
+原换流 A	Pri. A
+副换流 A	Sec. A
+有效值 A	RMS A
+换流初筛	Comm.
+输出 kW	Out kW
+联合判定	Joint
+没有符合该条件的工况	No matching points
+限值内	Within limit
+峰值超限	Over limit
+扫描参数	Sweep settings
+仅当前值	Current only
+四个参数均使用当前原理图的值	Use current schematic values for all four parameters
+恢复默认	Reset
+按当前原理图重新生成扫描范围	Rebuild the sweep range from the current schematic
+逗号或空格分隔，每项最多 24 个值，共计最多 4096 个工况。	Separate values with commas or spaces. Up to 24 per axis and 4096 points total.
+当前电路	Circuit
+原边峰值限制	Primary peak limit
+外接电感	External L
+外接电阻	External R
+阻抗折算到原边。整组工况采用同一绕组的静磁场漏感，未计入频变阻抗和温升。	Impedance referred to primary. All points use the same static leakage inductance. Frequency dependence and heating are excluded.
+峰值与 ZVS    ·    联合通过 / 总数	Peak + ZVS    ·    Pass / total
+各移相角    ·    限值内 / 总数	By phase    ·    Pass / total
+各功率档    ·    限值内 / 总数	By power    ·    Pass / total
+所选工况	Selected point
+峰值裕量	Peak margin
+输入 / 输出	Input / Output
+原边峰值	Primary peak
+目标功率不在 0° 和 90° 对应的输出功率之间。此工况没有可用的电流结果。	Target falls outside the 0° to 90° power range. No current data for this point.
++90° 输出	+90° output
+应用到电路	Apply to circuit
+应用到当前工程并运行单点仿真，可撤销	Apply and simulate this point. You can undo this change.
+未找到解的工况无法应用	Cannot apply an unsolved point.
+请等待电路仿真完成	Wait for circuit simulation to finish.
+查看{}采样点   {} kW	View {} point   {} kW
+同一电压、频率下，低于所选功率且通过当前筛选的最高已采样功率	Highest passing sample below the selected power at the same voltages and frequency
+同一电压、频率下，没有已通过的更低功率采样点。	No lower power sample passes at these voltages and frequency.
+全局极值	Extremes
+定位最大峰值	Find highest peak
+定位最大有效值	Find highest RMS
+本次扫描没有可用的电流结果。	No current data for this sweep.
+电路模型	Circuit model
+‹   返回原理图	‹   Schematic
+DAB 工况扫描	DAB sweep
+峰值筛选	Peak limit
+ZVS 初筛	ZVS check
+同时检查峰值与两侧换流条件	Check peak current and commutation on both bridges
+{} 个工况	{} points
+取消扫描	Cancel
+运行扫描    F5	Run sweep    F5
+导出全部扫描行，包含超限及未找到解的工况	Export all points, including failed and unsolved cases
+导出可供 wl-engine 重放的输入	Export input for wl-engine
+扫描完成    ·    {} 个工况    ·    窗口漏感求解 1 次    ·    {t:.2} ms	Sweep done    ·    {} points    ·    1 leakage solve    ·    {t:.2} ms
+正在计算绕组漏感…	Computing winding leakage…
+正在求解 DAB 工作点    {done} / {total}	Solving DAB point    {done} / {total}
+参数已更改，请按 F5 重新扫描	Settings changed. Press F5 to rerun.
+运行扫描	Run sweep
+联合通过需峰值合格且两桥满足换流初筛    ·    未校核磁饱和及温升	Pass requires acceptable peak current and both commutations    ·    Saturation and heating unchecked
+本视图仅检查原边峰值    ·    点击「ZVS 初筛」检查两侧换流条件	Primary peak only    ·    Select ZVS check to screen both bridges
+联合通过	Joint pass
+未通过	Fail
+待判定	Review
+死区重叠	Overlap
+双侧满足	Both pass
+副边不足	Sec. low
+原边不足	Pri. low
+双侧不足	Both low
+\n两桥死区重叠，独立换流近似无法判定 ZVS。	\nDead times overlap. Independent commutation cannot predict ZVS.
+\nZVS 初筛    {}    ·    各桥本侧电流，正值有利	\nZVS check    {}    ·    Bridge-side currents, positive favors ZVS
+\n原边 {:+.3} A    门槛 {:.3} A	\nPrimary {:+.3} A    Threshold {:.3} A
+\n副边 {:+.3} A    门槛 {:.3} A	\nSecondary {:+.3} A    Threshold {:.3} A
+ZVS 初筛依据	ZVS method
+仅判极性	Polarity
+仅检查换流电流正负，当前会话保留已输入的电荷参数	Check current sign only. Charge settings stay in memory for this session.
+电荷估算	Charge
+按死区内电流恒定估算换流电荷	Estimate charge at constant current during dead time
+原边 Cq	Primary Cq
+副边 Cq	Secondary Cq
+Cq = Qoss / V，单个开关位含并联。两桥共用死区，按恒流估算。	Cq = Qoss / V per switch position, including parallel devices. Shared dead time and constant current.
+每个桥臂有两个开关位，门槛为 2 Cq V / 死区时间。	Two switches per leg. Threshold = 2 Cq V / dead time.
+固定 Cq 近似，未模拟器件非线性和励磁电流。	Fixed Cq. Excludes device nonlinearity and magnetizing current.
+仅检查两桥换流方向，未计器件电容和死区。	Direction only. Excludes device capacitance and dead time.
+ZVS 初筛    ·    电荷估算	ZVS check    ·    Charge
+ZVS 初筛    ·    仅判极性	ZVS check    ·    Polarity
+两桥死区重叠，无法按独立换流判定。下列电流仅作参考。	Dead times overlap. Independent commutation cannot be assessed. Currents shown for reference.
+满足	Pass
+极性不足	Polarity
+不足	Low
+门槛 {} A	Min. {} A
+裕量 {margin}	Margin {margin}
+各桥本侧换流电流，正值有利。初筛结果不保证实际 ZVS。	Bridge-side currents. Positive favors commutation. Passing does not guarantee ZVS.
+请填写{name}，或切换为仅判极性	Enter {name} or switch to polarity only.
+原边 Cq (pF)	Primary Cq (pF)
+副边 Cq (pF)	Secondary Cq (pF)
+死区时间 (ns)	Dead time (ns)
+请检查{name}的数值格式	Check the format of {name}.
+{name}最多输入 24 个值	{name} accepts up to 24 values.
+请输入{name}	Enter {name}
+请先打开 DAB 原理图	Open a DAB schematic first.
+扫描已取消	Sweep canceled
+工况扫描线程中断	Sweep worker interrupted
+请先扫描当前工况	Run the current sweep first.
+未知扫描导出格式	Unknown sweep export format
+请等待当前电路仿真完成	Wait for the circuit simulation to finish.
+工况已更改，请重新扫描	Settings changed. Rerun the sweep.
+未找到可用移相角，无法应用到电路	No valid phase shift to apply.
+周期抖动仅适用于 MNA 开关电路	Period jitter requires an MNA switching circuit.
+周期抖动应在零与标称周期的 10% 之间	Set jitter from 0 to 10% of the nominal period.
+周期抖动需要有脉冲的 MOSFET 或 IGBT	Period jitter requires a pulsed MOSFET or IGBT.
+死区过长，请减小死区或周期抖动	Dead time too long. Reduce dead time or period jitter.
+全部电压和频率组合    ·    {} {}    {} {}    {} {}\n点击定位到该档位	All voltage and frequency pairs    ·    {} {}    {} {}    {} {}\nClick to select this group

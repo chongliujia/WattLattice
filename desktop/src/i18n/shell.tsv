@@ -1,0 +1,259 @@
+上一级	Up
+刷新	Refresh
+点击文件夹进入，当前位置即保存位置	Open a folder to choose where to save
+当前目录没有可浏览的子文件夹	No subfolders in this directory
+新建工程	New project
+取消    Esc	Cancel    Esc
+工程名称	Project name
+输入工程名称	Enter a project name
+保存位置	Location
+输入目录或点击浏览	Enter a path or browse
+收起	Hide
+浏览…	Browse…
+初始电路	Initial circuit
+磁件采用默认参数，创建后进入工程总览。	Start with default magnetics and open the project overview.
+创建工程	Create
+常用	Home
+建模	Model
+仿真	Simulate
+分析	Analyze
+视图	View
+帮助	Help
+工程总览	Overview
+磁件设计	Magnetics
+最近工程	Recent projects
+新建	New
+打开	Open
+保存	Save
+另存为	Save as
+撤销	Undo
+重做	Redo
+运行求解	Solve
+电力电子	Circuits
+工况算例 JSON	Sweep input JSON
+工况结果 CSV	Sweep results CSV
+电路算例 JSON	Circuit input JSON
+仿真结果 JSON	Simulation JSON
+连续采样 CSV	Live samples CSV
+含噪波形 CSV	Noisy samples CSV
+电路波形 CSV	Waveforms CSV
+交流算例 JSON	AC input JSON
+交流场 JSON	AC field JSON
+谐波铜损 CSV	Harmonic losses CSV
+导出装配 OBJ	Assembly OBJ
+磁芯场 CSV	Core field CSV
+磁芯算例 JSON	Core input JSON
+磁芯材料	Materials
+磁芯损耗	Core loss
+扫描 CSV	Sweep CSV
+设为基准	Set baseline
+载入基准	Restore A
+场图网格	Mesh
+分解视图	Explode
+适应窗口	Fit
+电流波形	Current
+求解日志	Log
+求解任务	Tasks
+过程回放	Replay
+导出回放	Export replay
+工况设置	Settings
+工程树	Project tree
+属性面板	Inspector
+底部面板	Console
+小号 12	Small 12
+默认 13	Default 13
+标准 14	Regular 14
+大号 16	Large 16
+磁场 CSV	Field CSV
+使用说明	User guide
+查找命令	Find command
+折叠工具栏	Hide ribbon
+关闭	Close
+新工程	New project
+未命名工程	Untitled
+{s} - 副本	{s} - Copy
+无法读取目录，请检查路径或访问权限。{e}	Cannot read this folder. Check the path and permissions. {e}
+请选择工程文件	Select a project file
+请输入文件名	Enter a filename
+电源 V1.2	Supply V1.2
+请选择 .{ext} 文件	Choose a .{ext} file
+找不到工程文件，请检查目录和文件名	Project not found. Check the folder and filename.
+此名称已用于文件夹，请更换文件名	A folder has this name. Choose a different filename.
+转到	Go
+按 Enter 或点击「转到」查看该目录	Press Enter or click Go to open this folder
+请检查目录或点击「上一级」	Check the path or go up one level
+当前目录没有可显示的文件或子文件夹	No matching files or folders here
+文件名	Filename
+「{path}」已存在。再次确认将替换该文件。	“{path}” already exists. Confirm to replace it.
+双击工程文件直接打开，或选中后点击「打开」。	Double-click a project or select it and click Open.
+另存后将编辑新文件，原工程保持不变。	Continue editing the copy. The original stays unchanged.
+可更改文件名和导出目录。	Choose the filename and export folder.
+确认覆盖	Overwrite
+错误    {msg}	Error    {msg}
+已导入旧工程 A / B 两个方案，请另存为新工程	Imported legacy designs A and B. Save as a new project.
+请先完成磁芯求解	Solve the core first
+请先求解当前参数	Solve the current design first
+当前工况没有可导出的曲线	No waveform to export for this operating point
+已写入 {path}	Saved {path}
+回放已导出	Replay exported
+已写入    {path}	Saved    {path}
+工程已保存	Project saved
+导出失败，详见日志	Export failed. See the log.
+工况扫描适用于 DAB，请先在电力电子工作区载入 DAB 电路	Load a DAB circuit before running a sweep.
+请先进入电路、磁件或交流铜损工作区	Choose Circuits, Magnetics or AC Loss first
+请先完成当前参数扫描	Finish the sweep first
+请先求解后再将当前方案设为基准	Solve the current design before setting the baseline
+间距格式应为 gap 1.5	Use the format gap 1.5
+可用命令    circuit   ·   gap 2   ·   run   ·   monitor   ·   tasks   ·   replay   ·   cancel   ·   winding   ·   ac   ·   model   ·   section   ·   field   ·   material   ·   core   ·   scan   ·   compare	Commands    circuit   ·   gap 2   ·   run   ·   monitor   ·   tasks   ·   replay   ·   cancel   ·   winding   ·   ac   ·   model   ·   section   ·   field   ·   material   ·   core   ·   scan   ·   compare
+已创建工程    {path}	Project created    {path}
+工程有未保存的更改	Unsaved changes
+新工程创建成功后才会切换。取消新建仍保留当前修改。	Your changes remain if you cancel. The new project opens once it is created.
+选择丢弃将关闭工程，未保存的修改会丢失。	Discarding closes the project and loses unsaved changes.
+打开其他工程前可以先保存。取消打开仍保留当前修改。	Save before opening another project. Cancelling keeps your edits.
+保存并关闭	Save & close
+保存并继续	Save & continue
+丢弃并继续	Discard & continue
+WattLattice Studio    ·    桌面工作台	WattLattice Studio    ·    Desktop
+顶部常驻导航可以切换工作区。Ctrl 或 Cmd 配合 1、2、3 切到工程总览、电力电子、磁件设计。切换页面会保留编辑内容。	Switch workspaces from the top bar. Ctrl or Cmd with 1, 2 or 3 opens Overview, Circuits or Magnetics. Your edits carry over.
+在「电力电子」选择 DAB、Buck、Boost、全桥逆变、LLC、RLC 或空白原理图。拖入元件，点击两个端口接线，用接线点分支。按 R 旋转、Delete 删除、F5 仿真。工程变压器与磁件设计共用绕组。	Choose a circuit template or start with a blank schematic. Drag in parts, click two pins to connect them and branch at junctions. R rotates, Delete removes and F5 simulates. The project transformer shares its windings with Magnetics.
+DAB 电路可点「工况扫描」。输入多组电压、频率和功率或移相角，按 F5。选择格点后可应用到电路，或导出完整 CSV。	In a DAB sweep, enter voltages, frequencies and power targets or phase shifts. Press F5. Select a point to apply it to the circuit or export the full CSV.
+拖动旋转装配，滚轮缩放，双击磁芯或绕组查看截面。剖切可叠加二维磁芯场。绕组按层建模，匝线为分区标示。	Drag to orbit the assembly and scroll to zoom. Double-click a winding or the core for a section. The cut view can show the 2D core field. Lines indicate divisions within winding layers.
+在「磁件设计 → 绕组设计器」调整层序，拖动截面第二层及后续层可改变公共间距。单击属性值输入数值，或左右拖动微调。	Use Magnetics → Windings to reorder layers. Drag a layer after the first one to change spacing. Click a value to type or drag to fine-tune.
+按 F5 可查看求解各阶段用时及残差曲线。点击右上角的求解编号可再次查看。分析 → 设为基准可记录方案 A，修改参数后再次求解，进入方案对比查看差值。	Press F5 for stage timings and residuals. Click the solve ID to reopen the panel. Use Analyze → Set baseline to keep design A. Edit, solve again and compare.
+在「仿真 → 求解任务」查看本工程最近的磁件求解记录。过程回放可逐步检查网格与磁场，点击收敛曲线可定位迭代步。空格播放或暂停，方向键单步，Esc 返回。	Tasks shows recent magnetic solves. Replay meshes and fields or select a step on the convergence plot. Space toggles playback, arrow keys step and Esc returns.
+「交流铜损」用逐匝铜箔模型计算正弦或 DAB 谐波下的损耗。按 F5 复算。目标功率模式计入电路外接阻抗，手动移相时使用参考工况。铜损未回馈 DAB，不含端部和温升。	AC Loss resolves each foil turn for sinusoidal or DAB harmonics. F5 solves. Power control includes external impedance. Manual phase uses a reference case. Losses exclude end turns and heating and do not feed back into DAB.
+窗口漏感模型采用矩形边界和均匀电流层。磁芯截面按 N87 无磁滞曲线独立求解，未反馈至 DAB。环形仅显示磁芯。N97 仅供查表。	Leakage uses a rectangular window and uniform layer currents. The N87 core model is independent of the DAB and excludes hysteresis. The toroid view only shows the core. N97 is for reference.
+Ctrl / Cmd 配合 N、O、S、Shift+S、Z、K 可新建、打开、保存、另存为、撤销与搜索。	Ctrl / Cmd with N, O, S, Shift+S, Z or K creates, opens, saves, saves as, undoes or searches.
+输入名称或关键词	Search by name or keyword
+DAB 双有源桥	Dual active bridge
+Buck 降压	Buck
+Boost 升压	Boost
+全桥逆变器	Full bridge
+LLC 谐振	LLC resonant
+RLC 串联	Series RLC
+已载入{} · 可撤销	Loaded {} · Undo available
+快捷键    Ctrl / ⌘ + 1  工程总览       2  电力电子       3  磁件设计	Shortcuts    Ctrl / ⌘ + 1  Overview       2  Circuits       3  Magnetics
+打开工程	Open project
+原边峰值 {:.1} A，超过限值 {:.1} A	Primary peak {:.1} A exceeds the {:.1} A limit
+    /    内置示例	    /    Built-in example
+    /    有未保存的更改	    /    Unsaved changes
+点击进入画布，放置元件或选择电路模板	Open the canvas to add parts or choose a template
+打开原理图	Open schematic
+{} ∶ {} 匝   ·   间距 {} mm   ·   {}	{} ∶ {} turns   ·   Gap {} mm   ·   {}
+编辑磁件	Edit magnetics
+磁芯有限元	Core FEM
+＋ 空白原理图	＋ Blank circuit
+载入模板会替换当前原理图，可撤销。	A template replaces this schematic. Undo restores it.
+暂无最近工程	No recent projects
+打开本地工程…	Open a local project…
+清空记录	Clear
+仅清除列表，保留工程文件	Clear the list and keep all files
+ 文件      	 File
+‹   返回电路	‹   Circuits
+‹   返回交流铜损	‹   AC Loss
+界面字号	Font size
+求解中	Solving
+求解警告	Warning
+绕组设计	Windings
+磁芯 CSV	Core CSV
+折叠	Hide
+运行求解  F5	Solve  F5
+文件	File
+磁件建模	Magnetics
+电路与仿真	Simulation
+结果分析	Analysis
+工作区	Layout
+输入已修改，任务 #{:03} 仍在计算原参数	Inputs changed. Job #{:03} still uses the original values.
+输入已修改，按 F5 重新求解	Inputs changed. Press F5 to solve again.
+求解 #{:03}    ·    {}    ·    {}	Solve #{:03}    ·    {}    ·    {}
+就绪     ·     磁芯 FEM     {} 单元     ·     N87     ·     磁通约束边界	Ready     ·     Core FEM     {} cells     ·     N87     ·     Flux boundary
+就绪     ·     2D FEM     {} 单元     ·     DAB 参考工况     {} kHz     ·     {} kW	Ready     ·     2D FEM     {} cells     ·     DAB reference     {} kHz     ·     {} kW
+工程浏览器	Project
+变量	Variable
+值	Value
+单位	Unit
+中频变压器	MF transformer
+层间间隔	Layer gap
+电路设计	Circuits
+DAB 工况	DAB point
+属性检查器	Inspector
+DAB 变换器	DAB converter
+磁芯与材料	Core & material
+窗口与绕组	Window & winding
+磁芯参数	Core parameters
+磁芯质量	Core mass
+励磁参数	Excitation
+结构参数	Geometry
+副边匝数	Secondary turns
+变比	Turns ratio
+等效长度	Path length
+绕组高度	Coil height
+原边厚度	Primary build
+副边厚度	Sec. build
+窗口边距	Edge margin
+网格步长	Mesh step
+绕组间距	Winding gap
+绕组尺寸	Winding size
+独立截面	Core only
+圆角横向余量	Corner margin
+峰值上限	Peak limit
+磁件与参考工况结果	Reference results
+峰值磁通密度	Peak flux density
+磁场强度	Field strength
+估算损耗	Est. loss
+独立磁芯估算	Core estimate
+仅有厂商参考数据	Vendor data only
+已超出损耗估算范围	Outside loss model range
+参考工况裕量 {:.1} A	Reference margin {:.1} A
+参考工况超限 {:.1} A	Over limit by {:.1} A
+正在计算…	Computing…
+参数已修改，请按 F5 求解	Inputs changed. Press F5.
+参考波形	Reference
+命令窗口	Console
+下图为 {} kW 参考工况    ·    电路仿真峰值 {:.2} A    /    限值 {} A	{} kW reference    ·    Circuit peak {:.2} A    /    limit {} A
+下图为 {} kW 参考工况，未计入电路的移相设定及外接阻抗	{} kW reference excludes the circuit phase setting and external impedance
+独立 DAB 参考工况    ·    {} kW    /    {} kHz    ·    {}	DAB reference    ·    {} kW    /    {} kHz    ·    {}
+输入 help 查看命令	Type help for commands
+Rust 求解器正在计算…	Rust solver running…
+磁芯截面   /   非线性 FEM	Core section   /   Nonlinear FEM
+装配	Assembly
+环形磁芯   /   参数建模	Toroid   /   Geometry
+中频变压器   /   参数装配	MF transformer   /   Assembly
+截面	Section
+绕组截面   /   参数建模	Winding section   /   Geometry
+二维静磁场   /   |B|	2D magnetostatics   /   |B|
+材料库   /   磁芯筛选	Materials   /   Core selection
+样机对照   /   漏感验证	Prototypes   /   Leakage validation
+DAB 基准   /   独立工况	DAB reference   /   Operating points
+参数扫描   /   绕组间距	Sweep   /   Winding gap
+方案对比   /   A 与 B	Compare   /   A and B
+导出逐单元磁芯场 CSV	Export element fields as CSV
+导出磁芯算例 JSON	Export core inputs as JSON
+三角形网格	Triangular mesh
+磁通线	Flux lines
+求解  F5	Solve  F5
+仅叠加窗口内的绕组位置，磁芯场仍独立求解	Show winding locations only. The core field is solved independently.
+导出完整装配 OBJ（毫米）	Export the assembly as OBJ in mm
+重置相机	Reset camera
+正视	Front
+沿叠厚方向正对截面	View the section along the stack axis
+在剖面上显示磁芯 FEM 单元	Show core elements on the cut
+磁芯场	Core field
+在剖面上显示二维峰值磁通密度	Show peak flux density on the cut
+剖切	Cut
+沿叠厚中面剖切装配	Cut at mid-stack
+损耗曲线	Loss curve
+B-H 曲线	B-H curve
+导出磁场 CSV	Export field CSV
+矩形单元网格	Rectangular mesh
+扫描当前工程	Sweep this project
+导出 DAB CSV	Export DAB CSV
+导出扫描 CSV	Export sweep CSV
+载入 A	Load A
+窗口网格	Window mesh
+运行求解   F5	Solve   F5
+返回截面	Back
+按 F5 更新基准方案	Press F5 to update the baseline
+输入工程名称，自动补全 .wlproj 扩展名。	Enter a project name. The .wlproj extension is added for you.
+点击「新建工程」填写名称，选择目录和初始电路。点击「创建工程」后自动保存为 .wlproj 文件。	Choose New project. Set the name, folder and initial circuit. Click Create to save the .wlproj file.
+语言偏好未能保存	Unable to save the language preference

@@ -1,0 +1,15 @@
+{
+  "schema": "wl.window.v1",
+  "width_mm": 34, "height_mm": 92,
+  "path_mm": [316, 173.79, 61.786],
+  "mesh_mm": 1.0,
+  "secondary_offsets_mm": [0],
+  "layers": [
+    {"turns": 7, "gap_before_mm": 2, "thickness_mm": 2.5, "height_mm": 79.8, "bottom_mm": 6.1},
+    {"turns": 7, "gap_before_mm": 0.2, "thickness_mm": 2.5, "height_mm": 79.8, "bottom_mm": 6.1},
+    {"turns": 4, "gap_before_mm": 0.2, "thickness_mm": 2.5, "height_mm": 45.6, "bottom_mm": 6.1},
+    {"turns": -22, "gap_before_mm": 10.1, "outside_gap_before_mm": 12.1, "thickness_mm": 2.5, "height_mm": 83.6, "bottom_mm": 4.2},
+    {"turns": -22, "gap_before_mm": 0.2, "thickness_mm": 2.5, "height_mm": 83.6, "bottom_mm": 4.2},
+    {"turns": -10, "gap_before_mm": 0.2, "thickness_mm": 2.5, "height_mm": 38, "bottom_mm": 4.2}
+  ]
+}

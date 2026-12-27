@@ -1,0 +1,23 @@
+[package]
+name = "wl-studio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# The three wasm exports require explicit unmangled symbols. Keep all solver
+# crates on the workspace's forbid policy. Only link attributes are exempt here.
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+wl-materials.workspace = true
+wl-project.workspace = true
+wl-solver.workspace = true
+wl-analysis.workspace = true
+wl-physics.workspace = true
+serde.workspace = true
+serde_json.workspace = true

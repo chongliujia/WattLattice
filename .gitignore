@@ -1,0 +1,7 @@
+/target/
+/runs/
+/private/
+.DS_Store
+__pycache__/
+
+/desktop/build/

@@ -1,0 +1,71 @@
+.builder{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column}
+.builder .sectionHead{padding:8px 14px}
+.builder .tools .primary{color:white;border-color:var(--accent)}
+.builder .draft{background-color:#f8fafb;min-height:120px}
+.builder .draft svg{max-height:100%;pointer-events:none}
+.editor{background:white;border-top:1px solid var(--line)}
+.editLine{display:flex;align-items:center;gap:8px;background:#eaf6f2;padding:6px 15px;font-size:.91em;color:#08735f}
+.editLine.warn{color:#a54612;background:#fff0e4}
+.editGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:13px 14px 15px;font-size:.95em}
+.editGrid>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.editGrid>div+div{padding-left:14px;border-left:1px solid var(--line)}
+.editGrid b{font-weight:600;color:#2b4759;margin-bottom:3px}
+.inputRow{display:grid;align-items:center;grid-template-columns:minmax(5.2em,1fr) minmax(60px,45%) 2em;gap:6px;color:var(--sub)}
+.inputRow input{font:1em var(--mono);background:#fcfdfe;color:var(--ink);width:100%;min-width:0;padding:5px 6px;border:1px solid #bdccd7;border-radius:4px;text-align:right}
+.inputRow input:focus{background:white}
+.inputRow small,.editGrid>div>small{font-size:.92em}
+.liveInfo{padding:9px 14px;background:#e9f6f4;color:#006954;font-size:.92em}
+.liveControls{display:flex;justify-content:space-between;padding:0 10px 8px;color:var(--accent);font-size:.94em}
+.liveControls button{border:1px solid #c7d6df}
+#modal progress{width:100%;accent-color:var(--accent)}
+#inspector select{max-width:12em}
+.liveState{color:var(--accent)}
+.liveBadge{background:#dbf1ed;color:#006953;padding:3px 7px;font-size:.83em;border-radius:4px}
+.liveField .line{flex-wrap:wrap}
+.liveField .tools{gap:6px}
+.liveField .tools button{color:var(--accent);border:1px solid #bed6d2}
+.liveField canvas{display:block;max-height:27vh;object-fit:contain}
+@container (height < 430px){
+  .editGrid{padding:7px 12px;gap:8px}
+  .editGrid>div{gap:4px}
+  .inputRow input{padding:3px 5px}
+  .builder .sectionHead{padding-block:6px}
+  .editLine{padding-block:4px}
+}
+@container (width < 700px){
+  .editGrid{gap:7px;padding-inline:8px;font-size:.9em}
+  .inputRow{gap:2px;grid-template-columns:minmax(4.1em,1fr) minmax(45px,42%) 1.75em}
+  .editGrid>div+div{padding-left:6px}
+  .inputRow input{padding-inline:2px}
+}
+@container (width < 530px){
+  .editGrid{grid-template-columns:1fr 1fr;gap:12px}
+  .editGrid>div+div{border-left:0;padding-left:0}
+  .builder .sectionHead{padding:6px}
+  .builder .tools button{padding-inline:4px}
+}
+@media(min-width:971px){
+  .solver #docs button{padding-inline:9px}
+  .solver .group{padding-inline:5px}
+  .solver .group button{padding-inline:6px}
+}
+@media(min-width:971px) and (max-width:1170px){
+  .solver #docs button{padding-inline:5px}
+  .solver .group{padding-inline:1px}
+  .solver .group button{padding-inline:3px}
+}
+
+.liveField.scroller h2{margin:0}
+.liveField.scroller canvas{margin:11px 0 6px;max-height:min(26vh,46cqh)}
+.liveField.scroller p{margin:8px 0;line-height:1.5;font-size:.92em}
+.liveField.scroller table{margin-top:7px}
+.liveField.scroller td,.liveField.scroller th{padding:6px 12px}
+@container (height < 430px){
+  .liveField.scroller{padding:9px}
+  .liveField.scroller canvas{max-height:39cqh}
+  .liveField.scroller td,.liveField.scroller th{padding:3px 9px}
+}
+@media(max-width:690px){
+  .solver footer{font-size:11px}
+  .solver footer .push button{padding-inline:3px}
+}

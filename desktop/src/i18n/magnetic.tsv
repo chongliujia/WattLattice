@@ -1,0 +1,423 @@
+本次求解用时	Solve time
+准备激励	Setting up excitation
+细	Fine
+粗	Coarse
+{} 次    {mesh}网格	H{}    {mesh} mesh
+合计	Total
+条长表示该阶段占本次用时的比例。粗网格和细网格各计算一次，用于核对铜损变化。	Bar length shows each stage's share of solve time. Compare copper loss on the coarse and fine meshes.
+逐匝模型仅支持铜箔，请在绕组设计器中检查两侧导体。利兹线需要独立的股线模型。	Use foil for both windings. Litz wire requires a separate strand model.
+请先检查 DAB 电路连线，或切换到正弦电流	Check DAB wiring or select sine current
+请先计算当前参数的交流铜损	Solve AC Loss for these settings first
+未知的交流数据类型	Unknown AC data type
+准备逐匝网格	Meshing individual turns
+交流铜损    {}    {} kHz    {} °C	AC Loss    {}    {} kHz    {} °C
+交流求解线程已中断	AC solver thread stopped
+第 {order} 次    ·    {}网格    ·    每个趋肤深度 {res} 个单元	H{order}    ·    {} mesh    ·    {res} elements per skin depth
+本次交流求解已取消	AC solve canceled
+交流求解完成    {:.1} ms    ·    已计谐波铜损 {:.3} W	AC solve    {:.1} ms    ·    Harmonic copper loss {:.3} W
+‹   工程总览	‹   Overview
+交流铜损	AC Loss
+参数	Settings
+二维频域 FEM	2D frequency-domain FEM
+绕组设计器	Windings
+DAB 参考工况	DAB reference
+独立 DAB 参考工况    ·    未使用电路波形	DAB reference    ·    Circuit waveform excluded
+按磁件页目标功率计算谐波，不包含手动移相和外接阻抗。	Harmonics use target power from Magnetics. Manual phase and external impedance are excluded.
+DAB 电路工况   ·   外接 {external_uh:.3} µH / {resistance_mohm:.3} mΩ	DAB circuit   ·   External {external_uh:.3} µH / {resistance_mohm:.3} mΩ
+DAB 电路工况	DAB circuit
+按电路的目标功率与折算至原边的外接阻抗计算。仅统计变压器直段铜损。	Uses circuit target power and external impedance referred to the primary. Copper loss covers straight sections only.
+请检查 DAB 连线	Check DAB wiring
+取消求解	Cancel
+运行求解    F5	Solve    F5
+损耗 CSV	Loss CSV
+场数据	Field data
+导出算例	Export case
+计算结果	Results
+求解过程	Solve details
+各阶铜损    ·    粗 / 细网格	Copper loss by harmonic    ·    Coarse / fine
+{} 次	H{}
+求解进度	Solve progress
+参数已修改，请按 F5 复算	Settings changed. Press F5 to solve again.
+电流密度	Current density
+涡流分量	Eddy current
+损耗密度	Loss density
+磁通密度	Flux density
+网格	Mesh
+Q1    {} 单元	Q1    {} elements
+求解完成   {:.0} ms    ·    最大网格变化 {:.2}%    ·    {}{}{}	Solved   {:.0} ms    ·    Max mesh change {:.2}%    ·    {}{}{}
+DAB 峰值超限    ·    	DAB peak over limit    ·\s\s\s\s
+铜损超过目标功率的 10%    ·    	Copper loss above 10% of target    ·\s\s\s\s
+仅计所选谐波，损耗未反馈至 DAB	Selected harmonics only. DAB excludes loss feedback.
+正弦电流激励，仅计窗口直段	Sine current, straight window section only
+正在求解    {:.0} ms    ·    {}	Solving    {:.0} ms    ·    {}
+电流激励	Excitation
+DAB 电路谐波	DAB circuit harmonics
+DAB 参考谐波	DAB reference harmonics
+正弦电流	Sine current
+基波频率	Fundamental
+目标功率	Target power
+两侧电压	Voltages
+最高阶	Max order
+原边有效值	Primary RMS
+铜箔参数	Foil settings
+铜温	Copper temp.
+铜厚占比	Copper fill
+电导率	Conductivity
+排列	Layer order
+原边 / 副边	Primary / secondary
+{} / {} 匝	{} / {} turns
+原边单匝铜厚	Pri. foil per turn
+副边单匝铜厚	Sec. foil per turn
+等效直段	Straight length
+网格与模型	Mesh and model
+标准    2 / δ	Standard    2 / δ
+精细    4 / δ	Fine    4 / δ
+每个趋肤深度的厚度方向单元数，另用半数划分复算	Elements through one skin depth. A second solve uses half as many.
+每匝铜箔在厚度方向占一个匝距，余量分到两面作为绝缘。各匝电流独立约束。	Each foil turn spans one pitch. Insulation fills both sides. Current is constrained per turn.
+窗口壁按理想高磁导边界处理。忽略端部、磁芯损耗及温升。涡流分量为扣除每匝均匀电流后的部分。	Window walls assume infinite permeability. Ends, core loss and heating are excluded. Eddy current is the deviation from uniform current per turn.
+已计谐波合计	Harmonic totals
+正弦稳态结果	Sinusoidal steady state
+铜损	Copper loss
+均匀电流损耗	Uniform loss
+附加铜损	Extra loss
+电流均方覆盖	Mean-square coverage
+分次结果	Harmonics
+阶次	Order
+电流 A	Current (A)
+铜损 W	Loss (W)
+点击查看本阶磁场与损耗	Click to inspect this harmonic's field and loss
+第 {} 次    ·    {:.2} kHz	H{}    ·    {:.2} kHz
+趋肤深度 δ	Skin depth δ
+交流电阻	AC resistance
+直流电阻	DC resistance
+交流 / 直流	AC / DC
+等效漏感	Leakage L
+数值检查	Diagnostics
+粗细网格损耗差	Mesh loss change
+逐匝电流误差	Turn current error
+功率平衡误差	Power imbalance
+电阻、漏感折算到原边。均方覆盖率只衡量电流，未计谐波仍可能贡献铜损。	Resistance and leakage refer to the primary. Mean-square coverage measures current only. Omitted harmonics may still add copper loss.
+涡流密度	Eddy current density
+铜损密度	Copper loss density
+平方根色标	Square-root scale
+每匝铜损  (W)	Loss per turn  (W)
+原边	Primary
+副边	Secondary
+没有可用的场数据	No field data
+请扩大视图查看交流场	Enlarge the view to see the AC field
+非导体	Nonconductor
+{turn}    ·    {name}  {} {unit}    ·    单元中心  x {:.3}   y {:.3} mm	{turn}    ·    {name}  {} {unit}    ·    Element center  x {:.3}   y {:.3} mm
+{} 次    ·    {} kHz    ·    {name}最大值  {} {unit}    ·    铜损  {} W	H{}    ·    {} kHz    ·    Peak {name}  {} {unit}    ·    Loss  {} W
+局部放大   ×{zoom:.1}	Detail   ×{zoom:.1}
+正在复算文献样机和 DAB 工况…	Checking published prototypes and DAB cases…
+全部	All
+通过	Pass
+超限	Over limit
+未夹根	No bracket
+独立算例   ·   800 V 输入    2∶1    50 kHz    260 A 上限	Reference case   ·   800 V input    2∶1    50 kHz    260 A limit
+工况编号	Case ID
+总电感 µH	Total L (µH)
+移相 °	Phase (°)
+峰值 A	Peak (A)
+状态	Status
+独立算例   ·   50 kW   1 kV / 3 kV   ·   高压侧短路，低压侧测量	Reference case   ·   50 kW   1 kV / 3 kV   ·   HV shorted, measured on LV
+{}     2D FEM   {:.3} µH     文献实测   {:.2} µH     偏差   {:+.2}%	{}     2D FEM   {:.3} µH     Measured   {:.2} µH     Error   {:+.2}%
+文献 3D FEM    {:.2} µH       分段漏感 (µH/m)     本机计算 / 文献	Published 3D FEM    {:.2} µH       Leakage by section (µH/m)     Local / published
+窗口	Window
+侧段	Side
+端部	End
+端部偏差尚未解释。总漏感偏差仅适用于这两组样机。	End effects remain unresolved. Total leakage errors apply only to these two prototypes.
+三维模型	3D Model
+绕组截面	Winding section
+磁芯截面	Core section
+磁场分布	Field map
+磁性材料	Materials
+参数扫描	Sweep
+方案对比	Compare
+样机对照	Prototypes
+DAB 基准	DAB baseline
+匝数应在 1 至 1000 之间	Use 1 to 1000 turns
+请检查正值参数及材料激励范围	Check positive inputs and material excitation limits
+绕组超出磁芯窗口，请调整边距、厚度或绕组高度	Windings exceed the window. Adjust margins, thickness or height.
+{} 层绕组超出窗口，层间距上限 {:.3} mm	{} layers exceed the window. Max spacing {:.3} mm
+未接入当前电路	Not used in circuit
+电路使用匝比和漏感	Circuit uses turns ratio and leakage
+共用磁件，工况独立	Shared magnetics, separate operating points
+共用 DAB 目标工况	Shared DAB target
+尚未添加元件	No components yet
+移相 {}°	Phase {}°
+尚未接入电源	No supply connected
+工程文件超过 1 MiB	Project exceeds 1 MiB
+旧工程方案编号无效	Invalid legacy design ID
+缺少绕组间距	Missing winding spacing
+找不到原工程方案	Original design not found
+原工程参数不全	Incomplete project settings
+无法识别的工程版本	Unknown project version
+工程字号无效	Invalid font size
+工程只能指定一个启动页面	Choose a single startup page
+工况扫描需要 DAB 电路工作区	A sweep requires the DAB circuit workspace
+请输入工程名称	Enter a project name
+工程名称不能以点开头或结尾	Names cannot start or end with a dot
+工程名称不能包含 / \ : * ? 	Invalid name characters include / \ : * ?
+此名称为 Windows 系统保留名，请更换工程名称	Windows reserves this name. Choose another.
+保存目录不存在或无法访问，请选择已有文件夹	Choose an existing, accessible folder
+同名工程已存在，请更换名称或保存位置	Project already exists. Change the name or folder.
+没有写入权限，请选择其他保存位置	No write permission. Choose another folder.
+无法创建工程，{e}	Could not create project. {e}
+工程写入失败，{e}	Could not write project. {e}
+圆角矩形	Rounded rectangle
+环形磁芯	Toroid
+截面尺寸	Section dimensions
+内径	Inner diameter
+窗口宽度	Window width
+窗口高度	Window height
+内圆角半径	Inner radius
+磁芯气隙	Core air gap
+磁芯壁厚	Wall thickness
+有效截面积	Effective area
+等效叠厚	Stack depth
+磁芯网格步长	Core mesh size
+材料与励磁	Material and excitation
+材料牌号	Grade
+原边匝数	Primary turns
+匝	turns
+方波幅值	Square-wave peak
+峰值磁通工作点	Peak flux operating point
+平均磁通密度	Mean flux density
+磁芯最大值	Core peak
+磁动势	MMF
+{:.4} A·匝	{:.4} A·turns
+励磁电流	Magnetizing current
+割线励磁电感	Secant inductance
+磁场储能	Magnetic energy
+求解中…	Solving…
+磁芯场不可用	Core field unavailable
+按 F5 更新磁芯场	Press F5 to update the core field
+请检查磁芯尺寸，或扩大视图区	Check core dimensions or enlarge the view
+N87    ·    {} 个三角形    ·    Newton {} 次    ·    残差 {:.2e} A	N87    ·    {} triangles    ·    {} Newton steps    ·    Residual {:.2e} A
+N87    ·    {} 个三角形    ·    Newton {} 次	N87    ·    {} triangles    ·    {} Newton steps
+N97 仅有厂商数据，需选 N87 求解磁芯场	N97 has vendor data only. Select N87 to solve the core field.
+正在生成网格并求解…	Meshing and solving…
+尺寸预览    ·    按 F5 更新磁芯场	Preview    ·    Press F5 to update the core field
+内径  {:.1} mm	Inner diameter  {:.1} mm
+窗口   {height:.1} × {width:.1} mm	Window   {height:.1} × {width:.1} mm
+绕组与内圆角干涉 {:.3} mm	Winding overlaps inner radius by {:.3} mm
+磁通   {:.3} mWb      ·      Bmax   {:.2} mT      ·      励磁电流   {:.4} A      ·      磁通约束边界	Flux   {:.3} mWb      ·      Bmax   {:.2} mT      ·      Magnetizing current   {:.4} A      ·      Flux boundary
+磁通   {:.3} mWb     ·     励磁电流   {:.4} A	Flux   {:.3} mWb     ·     Magnetizing current   {:.4} A
+尺寸单位 mm    ·    等效叠厚 = 截面积 / 壁厚	Dimensions in mm    ·    Stack depth = area / wall thickness
+气隙	Air gap
+磁芯   {:.1} × {:.1} × {:.1} mm	Core   {:.1} × {:.1} × {:.1} mm
+独立环形磁芯    ·    内径 {:.1} mm	Standalone toroid    ·    Inner diameter {:.1} mm
+Y = 0 mm    ·    磁芯网格 {} 单元	Y = 0 mm    ·    Core mesh, {} elements
+{}    ·    {} / {} 匝    ·    层间距 {:.2} mm	{}    ·    {} / {} turns    ·    Spacing {:.2} mm
+绕组与内圆角干涉 {:.3} mm    ·    请调整边距或绕组高度	Inner radius overlap {:.3} mm    ·    Adjust margins or winding height
+部件已隐藏，可在工程树中恢复	Parts hidden. Restore them from the project tree.
+磁芯场不可用    ·    请检查材料与参数并按 F5	Core field unavailable    ·    Check material and inputs, then press F5
+磁芯	Core
+原边绕组	Primary winding
+副边绕组	Secondary winding
+{:?}   ·   壁厚 {:.2} mm   ·   双击查看磁芯截面	{:?}   ·   Wall {:.2} mm   ·   Double-click for core section
+原边{} 共 {} 匝   ·   总厚 {:.2} mm   ·   双击查看绕组	Primary {}   {} turns   ·   Total thickness {:.2} mm   ·   Double-click for winding
+副边{} 共 {} 匝   ·   总厚 {:.2} mm   ·   双击查看绕组	Secondary {}   {} turns   ·   Total thickness {:.2} mm   ·   Double-click for winding
+绕组间距 {:.2} mm   ·   双击查看绕组	Spacing {:.2} mm   ·   Double-click for winding
+单元 {i}    ·    |B| {:.3} mT    ·    H {:.2} A/m	Element {i}    ·    |B| {:.3} mT    ·    H {:.2} A/m
+原边漏感	Primary leakage L
+原边峰值电流	Primary peak
+原边有效电流	Primary RMS
+请检查窗口及绕组尺寸	Check window and winding dimensions
+请加大视图区	Enlarge the view
+窗口边距 {:.2} mm    ·    圆角横向余量 {:.3} mm	Window margin {:.2} mm    ·    Corner clearance {:.3} mm
+独立矩形窗口    ·    环形磁芯未映射绕组	Separate rectangular window    ·    No windings mapped to toroid
+窗口 FEM    ·    {count} 个三角形	Window FEM    ·    {count} triangles
+第 {} 层    {}    {}    {} 匝    厚 {:.3} mm	Layer {}    {}    {}    {} turns    Thickness {:.3} mm
+窗口高度  {} mm	Window height  {} mm
+{}    ·    原边 {} 匝    ·    副边 {} 匝    ·    层间距 {:.2} mm	{}    ·    Primary {} turns    ·    Secondary {} turns    ·    Spacing {:.2} mm
+从第二层起上下拖动可统一调整间距    ·    单位 mm	Drag layer 2 or higher vertically to set all spacings    ·    mm
+原边 1 A     ·     {} 个三角形     ·     峰值 {:.2} µT	Primary 1 A     ·     {} triangles     ·     Peak {:.2} µT
+DAB 同工况对比    ·    {left}    ·    峰值限制 {} A	Same DAB conditions    ·    {left}    ·    Peak limit {} A
+DAB 工况或限值不同，请核对后再比较电流	Check DAB conditions and limits before comparing currents
+{name}   {op}   ·   峰值限制 {limit} A	{name}   {op}   ·   Peak limit {limit} A
+A  基准	A  Baseline
+B  当前	B  Current
+{}    {} mm    ·    原边 1 A 漏磁场	{}    {} mm    ·    Leakage field at 1 A primary
+指标	Metric
+目标功率未夹根，当前工况无电流波形	Target power has no bracket. No waveform available.
+原边电流 (A)	Primary current (A)
+B 限值 ±{} A	B limit ±{} A
+峰值限值 ±{} A	Peak limit ±{} A
+A 基准 (蓝)     B 当前 (绿)	A baseline (blue)     B current (green)
+峰值 {} A     有效值 {} A	Peak {} A     RMS {} A
+Bpk   {:.2} mT       比损耗   {} W/kg       磁芯损耗   {} W	Bpk   {:.2} mT       Specific loss   {} W/kg       Core loss   {} W
+100 °C 典型体积损耗    ·    TDK 数据表	Typical volume loss at 100 °C    ·    TDK datasheet
+仅供查表，未拟合 B-H 与损耗曲线	Lookup only. B-H and loss curves have no fit.
+比损耗 (W/kg)     /     峰值磁通密度 (mT)	Specific loss (W/kg)     /     Peak flux density (mT)
+当前频率超出估算范围	Frequency outside model range
+B (mT)     /     H (A/m)       ·       850 Hz 无磁滞拟合	B (mT)     /     H (A/m)       ·       850 Hz anhysteretic fit
+NETL N87   ·   对称三角磁通，近室温，10–200 kHz，15–60 mT	NETL N87   ·   Symmetric triangular flux, near room temperature, 10–200 kHz, 15–60 mT
+超出估算区间，停止外推	Outside model range. Extrapolation disabled.
+独立磁芯估算，未耦合至二维漏磁场	Independent core estimate. No 2D leakage coupling.
+磁芯网格	Core mesh
+磁场初值	Initial field
+等待网格	Waiting for mesh
+播放或暂停回放    空格	Play or pause    Space
+上一帧    ←	Previous frame    ←
+下一帧    →	Next frame    →
+回放速度，不改变求解耗时	Playback speed has no effect on solve time
+回放速度	Speed
+粗网格	Coarse mesh
+细网格	Fine mesh
+初值	Initial
+磁场迭代	Field iteration
+适应窗口，或双击画布	Fit view or double-click the canvas
+放大	Zoom in
+缩小	Zoom out
+等待求解器生成网格	Waiting for solver mesh
+没有可回放的网格	No mesh to replay
+相对初值	From initial
+显示各单元的 |B| 相对初值的变化量，单位 mT	Show the change in each element's |B| from its initial value in mT
+局部对照   ×{factor:.1}     ·     漏感变化  {:+.3}%     ·     移动光标选择区域	Detail   ×{factor:.1}     ·     Leakage change  {:+.3}%     ·     Move pointer to select region
+局部对照   ×{factor:.1}     ·     移动光标选择区域	Detail   ×{factor:.1}     ·     Move pointer to select region
+{}    ·    {} 节点    ·    {count} 三角形    ·    步长 {} mm	{}    ·    {} nodes    ·    {count} triangles    ·    Step {} mm
+窗口  {:.1} × {:.1} mm     ·     {}     ·     层间距  {:.2} mm	Window  {:.1} × {:.1} mm     ·     {}     ·     Spacing  {:.2} mm
+{name}   {} 匝    ·    厚度 {:.3} mm	{name}   {} turns    ·    Thickness {:.3} mm
+窗口单元	Window element
+    ·    {value:.4} mT    ·    相对初值 {change:+.4} mT	    ·    {value:.4} mT    ·    Change {change:+.4} mT
+{} 三角形    ·    峰值 {peak:.3} mT    ·    各步共用色标	{} triangles    ·    Peak {peak:.3} mT    ·    Shared color scale
+三角形单元    ·    悬停查看编号    ·    滚轮缩放	Triangles    ·    Hover for ID    ·    Scroll to zoom
+{}  (mT)    ·    Newton  {}    ·    残差  {:.2e} A	{}  (mT)    ·    Newton  {}    ·    Residual  {:.2e} A
+磁芯网格    ·    {} 节点    ·    {} 三角形	Core mesh    ·    {} nodes    ·    {} triangles
+本次工程    {}	This project    {}
+仅本次会话    ·    最多 12 次	This session    ·    Up to 12 runs
+请等待所选任务结束	Wait for the selected run to finish
+请求取消求解 #{:03}，等待当前计算步骤结束	Canceling solve #{:03}. Waiting for the current step.
+磁件求解任务	Magnetics tasks
+暂无磁件求解记录	No magnetics runs yet
+在这里查看磁场迭代和网格回放。电路仿真记录可在「电力电子 → 仿真过程」中查看。	Review field iterations and mesh playback here. See Circuits → Timing for circuit runs.
+运行磁件求解    F5	Solve Magnetics    F5
+取消任务  #{:03}	Cancel  #{:03}
+在下一个网格、求解阶段或迭代检查点停止	Stop at the next mesh, solve stage or iteration checkpoint
+求解磁件并回放    F5	Solve and replay    F5
+按工程当前参数求解，完成后自动播放本次记录	Solve the current project and play the result automatically
+导出回放 JSON	Replay JSON
+导出所选任务的参数、网格、磁场和迭代记录	Export settings, meshes, fields and iterations for the selected run
+    ·    历史参数	    ·    Historical settings
+{info}\n{} / {} 匝    {} V / {} V    {} kHz    {} kW    {:?}\n{}	{info}\n{} / {} turns    {} V / {} V    {} kHz    {} kW    {:?}\n{}
+工作点	Operating point
+峰值 / 上限	Peak / limit
+磁芯场未计算	Core field unavailable
+目标功率未夹根	Power unbracketed
+峰值通过	Peak within limit
+求解判定	Solve status
+收敛监控	Convergence
+残差阈值	Residual tolerance
+阶段耗时	Stage times
+输入与材料	Inputs and material
+基准方案 A	Baseline A
+非线性磁芯	Nonlinear core
+正在取消	Canceling
+已取消	Canceled
+完成（警告）	Solved with warnings
+历史参数	Previous settings
+漏感	Leakage
+磁芯峰值	Core peak
+#{:03}    {}    {}	#{:03}    {}    {}
+#{:03}   {}    {}	#{:03}   {}    {}
+求解完成	Solved
+部分完成	Partial result
+求解失败	Solve failed
+求解 #{} 仍在运行，本次未重复提交	Solve #{} is already running
+求解 #{:03}    绕组间距 {} mm    网格 {} mm    {} kHz{}	Solve #{:03}    Spacing {} mm    Mesh {} mm    {} kHz{}
+    输入未变，重新计算	    Recomputing unchanged inputs
+{:?}   ·   {} / {} 匝	{:?}   ·   {} / {} turns
+{coarse_elements} 个单元	{coarse_elements} elements
+{fine_elements} 单元  ·  {leakage_uh:.3} µH	{fine_elements} elements  ·  {leakage_uh:.3} µH
+{angle:.2}°  ·  峰值 {peak:.2} A	{angle:.2}°  ·  Peak {peak:.2} A
+漏感 {:.3} µH	Leakage {:.3} µH
+求解线程中断	Solver thread stopped
+{n} 单元  ·  Newton {i}	{n} elements  ·  Newton {i}
+    Newton  {i:02}     残差 {r:.4e} A	    Newton  {i:02}     Residual {r:.4e} A
+本次未更新工程结果	Project results unchanged
+#{:03}  已取消    {}	#{:03}  Canceled    {}
+{} 单元  ·  Newton {} 次	{} elements  ·  {} Newton steps
+漏感 {:.3} µH    ·    {status}    ·    磁芯峰值 {:.2} mT	Leakage {:.3} µH    ·    {status}    ·    Core peak {:.2} mT
+#{:03}  {}    {}    漏感 {:.6} µH    {}    能量误差 {:.2e}	#{:03}  {}    {}    Leakage {:.6} µH    {}    Energy error {:.2e}
+磁芯场未计算    {reason}	Core field unavailable    {reason}
+未完成	Incomplete
+#{:03}   {}失败    {}	#{:03}   {} failed    {}
+求解期间参数已修改。请按 F5 计算当前参数。	Inputs changed during the solve. Press F5 to update.
+打开求解过程，查看各阶段用时和残差	View stage times and residuals
+参数已修改	Inputs changed
+正在求解	Solving
+求解时展开	Expand on solve
+阶段	Stage
+收敛	Convergence
+输入已修改，请按 F5 重新计算	Inputs changed. Press F5 to solve again.
+阶段 {} / {}    ·    {}	Stage {} / {}    ·    {}
+输入未变，已复算    ·    {}	Recomputed unchanged inputs    ·    {}
+Newton 收敛	Newton convergence
+等待磁芯场求解	Waiting for core field
+本次没有磁芯迭代数据	No core iterations in this run
+{last} 次   ·   {residual:.2e} A	{last} steps   ·   {residual:.2e} A
+第 {i} 步   ·   {r:.2e} A	Step {i}   ·   {r:.2e} A
+残差阈值  {tol:.3e} A	Residual tolerance  {tol:.3e} A
+第 {i} 步   {value:.4e} A    ·    点击查看磁场	Step {i}   {value:.4e} A    ·    Click for field
+输入以逗号分隔的间距数值	Enter comma-separated spacings
+间距必须是有限值	Spacings must be finite
+单次最多计算 64 个间距	Use up to 64 spacings per sweep
+请输入扫描间距	Enter spacings to sweep
+需要至少两个初始间距，合计不超过 64 个方案	Start with at least two spacings. Limit 64 designs.
+扫描线程中断	Sweep thread stopped
+间距 (mm)	Gap (mm)
+停止	Stop
+扫描已停止	Sweep stopped
+开始扫描	Start sweep
+智能迭代	Optimize
+先扫描至少两个间距，合计上限 64 个方案	Sweep at least two spacings first. Limit 64 designs.
+在输入范围内按漏感高斯过程模型选点，追加最多 6 次 FEM 与 DAB 复算	A Gaussian process selects leakage candidates within the input range for up to 6 more FEM and DAB solves.
+正在计算   {} / {}	Solving   {} / {}
+请检查扫描值    ·    {} 层间距上限 {:.3} mm	Check sweep values    ·    Max spacing for {} layers {:.3} mm
+填入可用间距	Fill valid gaps
+点击开始扫描，按当前几何与 DAB 工况重新求解。	Click Start sweep to solve the current geometry and DAB conditions.
+本地高斯过程   ·   * 标记 {done} 个复算候选   ·   在峰值约束内降低电流有效值	Local GP   ·   * marks {done} retested candidates   ·   Minimize RMS within peak limit
+本地高斯过程    ·    * 标记 {done} 个复算候选	Local GP    ·    * marks {done} retested candidates
+候选    {} mm    ·    最小 RMS    {} A	Candidate    {} mm    ·    Min RMS    {} A
+  ·    峰值裕量 {:.3} A   	  ·    Peak margin {:.3} A\s\s\s
+应用	Apply
+当前扫描范围内没有符合峰值约束的工作点	No operating point within the peak limit in this sweep
+间距 mm	Gap (mm)
+漏感 µH	Leakage (µH)
+迭代候选   ·   预测漏感 {:.4} µH，表中为复算值。点击应用。	Candidate   ·   Predicted leakage {:.4} µH. Table shows solved value. Click to apply.
+应用此间距并重新计算，保留基准 A	Apply spacing and recompute. Keep baseline A.
+由内到外排列，保留两侧的总匝数和总厚度	Arrange from inside out. Each side retains its total turns and thickness.
++ {}层	+ {} layer
+最多可布置 8 层	Up to 8 layers
+添加至最外层	Add outer layer
+由内到外    ·    {} 层	Inside out    ·    {} layers
+    窗口占用  {occupied:.2} / {:.2} mm	    Used  {occupied:.2} / {:.2} mm
+    余量  {:.2} mm	    Free  {:.2} mm
+    超出  {:.2} mm	    Over  {:.2} mm
+{id}   {} 匝   {}	{id}   {} turns   {}
+{id}   {} 匝	{id}   {} turns
+{id}  {}  {} 匝   ·   {:.3} 至 {:.3} mm	{id}  {}  {} turns   ·   {:.3} to {:.3} mm
+层序	Order
+匝数	Turns
+厚度 mm	Thick. (mm)
+调整	Edit
+向内移动	Move in
+向外移动	Move out
+移除这一层	Remove layer
+P 为原边，S 为副边。余匝优先分给内层。	P = primary, S = secondary. Inner layers get extra turns first.
+各层厚度按匝数比例分配。	Thickness is proportional to turns per layer.
+绕组	Winding
+导体	Conductor
+总匝数	Total turns
+总厚度 mm	Total thickness (mm)
+绝缘间距	Insulation gap
+上限 {:.3} mm	Max {:.3} mm
+所有相邻层共用同一绝缘间距。	All adjacent layers share the same insulation gap.
+静态漏感按均匀电流层计算。交流铜损仅支持铜箔。	Static leakage assumes uniform current per layer. AC Loss requires foil.
+绕组与内圆角干涉 {:.3} mm，请调整边距或高度。	Inner radius overlap {:.3} mm. Adjust margins or height.
+独立矩形窗口，环形磁芯未映射绕组。	Separate window. No windings mapped to toroid.
+工程名称不能包含 / \ : * ? " < > | 或控制字符	Names cannot contain / \ : * ? " < > | or control characters
+DAB 峰值超限    ·    {}	DAB peak over limit    ·    {}
+铜损超过目标功率的 10%    ·    {}	Copper loss above 10% of target    ·    {}
