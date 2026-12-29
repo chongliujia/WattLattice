@@ -1,0 +1,28 @@
+磁芯与绝缘	Core & insulation
+磁芯与绝缘参数	Core and insulation properties
+在窗口外添加等体积磁芯框。采用 N87 参考铁损，分开设置匝间、层间绝缘与填充材料。	Add a ferrite frame of equal volume with N87 reference loss. Set separate properties for turn gaps, layer gaps and window fill.
+磁芯与绕组热平衡	Core and winding heat balance
+磁芯热点	Core hot spot
+磁芯均温	Core mean
+窗口至磁芯	Window to core
+磁芯储能	Stored heat in core
+磁芯储热功率	Core storage rate
+等效磁芯框	Equivalent ferrite frame
+等效厚度	Frame thickness
+分区体积	Volume by material
+材料分区	Materials
+材料 CSV	Materials CSV
+请先计算磁芯与绝缘	Solve with Core & insulation enabled first.
+磁芯密度	Core density
+磁芯比热 J/(kg·K)	Core cₚ J/(kg·K)
+窗口与磁芯按理想接触处理，磁芯框四条外边与环境换热。	The window and core are in perfect thermal contact. All four outer faces exchange heat with ambient.
+N87 近室温铁损均匀分布在等体积磁芯框内。逐匝铜损随温度更新，未计端部传热。	Near-room N87 loss is spread uniformly over a frame of equal volume. Turn losses change with temperature. End effects are excluded.
+磁芯质量和有效截面积取自工程。仅支持 N87、10 至 200 kHz、15 至 60 mT。材料热参数为示例。	Mass and effective area come from the project. Use N87 at 10–200 kHz and 15–60 mT. Thermal properties are examples.
+温度场可逐步回放。窗口至磁芯的净热流为正时，热量流入磁芯。电磁场、工作点和损耗 CSV 仅对应末步。	Replay each step in Temperature. Positive transfer means heat enters the core. AC fields, DAB point and Loss CSV show the final step.
+磁芯热场与双节点热网络不能同时启用	Choose either the ferrite frame or the two-node model.
+磁芯热场需要 DAB 频变阻抗耦合	Enable DAB impedance feedback for the ferrite frame.
+磁芯热场需要开启逐匝电热反馈	Enable turn feedback for the ferrite frame.
+磁芯参数与磁芯热场必须同时提供	Supply the core parameters and the ferrite frame together.
+磁芯密度须在 1 至 30000 kg/m³ 之间	Core density must be 1 to 30,000 kg/m³.
+磁芯比热须在 1 至 10000 J/(kg·K) 之间	Core specific heat must be 1 to 10,000 J/(kg·K).
+等效磁芯框尺寸或热源无效	Invalid ferrite frame dimensions or heat source.

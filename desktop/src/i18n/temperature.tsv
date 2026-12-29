@@ -1,0 +1,34 @@
+二维温度场	2D heat transfer
+温度场	Temperature
+将各阶窗口铜损映射到同一网格。开启逐匝电热反馈后可选瞬态热仿真。	Map all harmonic copper losses onto one mesh. Turn feedback also enables transient heat.
+二维热场与热网络须使用相同的环境温度	The field and thermal network must share the same ambient temperature.
+二维稳态导热	2D heat transfer
+映射各阶铜损并求解二维温度场	Mapping copper losses and solving the 2D temperature field
+请先计算二维温度场	Solve the 2D temperature field first.
+热点超出铜电导率模型范围	Hot spot beyond conductivity model
+导热与边界条件	Materials and cooling
+铜导热系数	Copper k
+绝缘导热系数	Insulation k
+边界换热系数	Surface h
+示例参数。非铜区按同一种填充材料处理，窗口四边与环境换热。	Example values. All gaps use one insulating material. All four edges exchange heat with ambient.
+铜箔热点	Foil hot spot
+热点坐标 x	Hot spot x
+热点坐标 y	Hot spot y
+铜区平均温度	Copper mean
+热点温升	Hot spot rise
+热点超过铜电导率模型的 180 °C 上限。请复核散热、材料参数与电流。	Hot spot above the 180 °C copper conductivity range. Review cooling, material properties and current.
+窗口热平衡	Window heat balance
+窗口铜损	Window copper loss
+边界散热	Heat to ambient
+固定铜温	Fixed copper temp.
+逐匝温度 CSV	Turn temperatures CSV
+热源仅含窗口直段铜损。二维温度场单独求解，不反馈到交流场，未计铁损和端部传热。	Straight-section copper losses only. This separate field does not update the AC solution. Core loss and end heat flow are excluded.
+四边散热功率	Heat by edge
+导热系数须在 0.001 至 10000 W/(m·K) 之间	Conductivity must be 0.001 to 10,000 W/(m·K).
+边界换热系数须在 0.001 至 1000000 W/(m²·K) 之间	Heat transfer coefficient must be 0.001 to 1,000,000 W/(m²·K).
+交流场网格或绕组分区不一致	AC meshes or winding regions disagree.
+热源映射与交流铜损不守恒	Mapped heat differs from the AC winding losses.
+二维热场网格超出计算预算，请降低网格精度或谐波上限	The heat mesh exceeds the budget. Reduce mesh resolution or harmonic cutoff.
+二维热场求解失败，请检查材料与换热条件	Heat solve failed. Check material properties and cooling.
+交流场用铜温	AC input temperature
+交流场使用双节点热网络的铜温。二维热场独立使用四边换热条件，两种模型的温升不可相加。	The AC field uses the two-node network temperature. The 2D model cools through four edges. Do not add these temperature rises.

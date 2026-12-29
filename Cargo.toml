@@ -22,3 +22,17 @@ sha2 = "0.10"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Keep the UI debuggable. AC matrix elimination is generic over the progress
+# callback, so Rust also generates its inner loops in the calling studio crate.
+[profile.dev.package.wl-solver]
+opt-level = 3
+
+[profile.dev.package.wl-studio]
+opt-level = 2
+
+[profile.dev.package.num-complex]
+opt-level = 3
+
+[profile.dev.package.num-traits]
+opt-level = 3

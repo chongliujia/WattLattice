@@ -98,14 +98,18 @@ def package(output: Path, target=None):
             shutil.copyfile(ASSETS / file, assets / file)
         shutil.copytree(ASSETS / "font-licenses", assets / "font-licenses")
         manual = (ROOT / "desktop" / "README.md").read_text(encoding="utf-8")
-        manual = manual.replace("](../fixtures/circuit/", "](examples/")
+        for group in ("circuit", "ac"):
+            manual = manual.replace(f"](../fixtures/{group}/", "](examples/")
         manual = manual.replace("](../docs/", "](https://github.com/chongliujia/WattLattice/blob/main/docs/")
         (assets / "README.zh-CN.md").write_text(manual, encoding="utf-8")
         shutil.copyfile(ROOT / "desktop" / "QUICKSTART.md", assets / "README.md")
         examples = assets / "examples"
         examples.mkdir()
-        for fixture in ("bridge-jitter.wlproj", "bridge-turnoff.wlproj"):
-            shutil.copyfile(ROOT / "fixtures" / "circuit" / fixture, examples / fixture)
+        for fixture in ("circuit/bridge-jitter.wlproj", "circuit/bridge-turnoff.wlproj",
+                        "ac/dab-foil.wlproj", "ac/dab-thermal.wlproj", "ac/dab-heat.wlproj",
+                        "ac/turn-feedback.wlproj", "ac/transient.wlproj", "ac/assembly.wlproj",
+                        "ac/local-loss.wlproj"):
+            shutil.copyfile(ROOT / "fixtures" / fixture, examples / Path(fixture).name)
         if mac:
             app = stage / "WattLattice.app"
             subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True)

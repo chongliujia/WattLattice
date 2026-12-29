@@ -290,6 +290,10 @@ pub struct Project {
     pub ac_mode: bool,
     #[serde(default)]
     pub ac: wl_studio::ac::Settings,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermal: Option<wl_studio::thermal::Settings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heat: Option<wl_studio::ac::HeatRequest>,
     #[serde(default)]
     pub circuit_mode: bool,
     #[serde(default)]
@@ -323,6 +327,8 @@ impl Default for Project {
             winding_mode: false,
             ac_mode: false,
             ac: Default::default(),
+            thermal: None,
+            heat: None,
             circuit_mode: false,
             circuit: Default::default(),
             sweep_settings: Default::default(),
@@ -336,6 +342,25 @@ impl Default for Project {
     }
 }
 impl Project {
+    pub(super) fn check_heat(&self) -> Result<(), String> {
+        if let Some(heat) = self.heat {
+            heat.check()?;
+            if heat.assembly.is_some() && !(self.ac.dab && self.ac.coupled) {
+                return Err("磁芯热场需要 DAB 频变阻抗耦合".into());
+            }
+            if heat.feedback && self.thermal.is_some() {
+                return Err("逐匝反馈与双节点热网络不能同时启用".into());
+            }
+            if heat.feedback && self.ac.dab && !self.ac.coupled {
+                return Err("逐匝反馈需要开启 DAB 频变阻抗耦合".into());
+            }
+            if self.thermal.is_some_and(|t| t.ambient_c != heat.ambient_c) {
+                return Err("二维热场与热网络须使用相同的环境温度".into());
+            }
+        }
+        Ok(())
+    }
+
     pub fn uses_transformer(&self) -> bool {
         self.circuit
             .parts
@@ -468,6 +493,13 @@ impl Project {
         }
         p.design.check()?;
         p.ac.check()?;
+        if let Some(settings) = p.thermal {
+            settings.check()?;
+            if !p.ac.coupled {
+                return Err("电热迭代需要开启频变阻抗耦合".into());
+            }
+        }
+        p.check_heat()?;
         p.circuit.validate()?;
         if [p.overview, p.ac_mode, p.circuit_mode]
             .into_iter()

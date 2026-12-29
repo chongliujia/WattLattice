@@ -4,7 +4,7 @@
 粗	Coarse
 {} 次    {mesh}网格	H{}    {mesh} mesh
 合计	Total
-条长表示该阶段占本次用时的比例。粗网格和细网格各计算一次，用于核对铜损变化。	Bar length shows each stage's share of solve time. Compare copper loss on the coarse and fine meshes.
+条长表示该阶段占本次用时的比例。每次求解都用粗、细网格核对各阶铜损。	Bar length shows each stage's share of solve time. Compare copper loss on the coarse and fine meshes.
 逐匝模型仅支持铜箔，请在绕组设计器中检查两侧导体。利兹线需要独立的股线模型。	Use foil for both windings. Litz wire requires a separate strand model.
 请先检查 DAB 电路连线，或切换到正弦电流	Check DAB wiring or select sine current
 请先计算当前参数的交流铜损	Solve AC Loss for these settings first
@@ -421,3 +421,24 @@ P 为原边，S 为副边。余匝优先分给内层。	P = primary, S = seconda
 工程名称不能包含 / \ : * ? " < > | 或控制字符	Names cannot contain / \ : * ? " < > | or control characters
 DAB 峰值超限    ·    {}	DAB peak over limit    ·    {}
 铜损超过目标功率的 10%    ·    {}	Copper loss above 10% of target    ·    {}
+耦合工作点	DAB point
+频变阻抗耦合	Impedance feedback
+用各阶铜箔交流电阻与漏感重新求解目标功率下的移相角和电流。仅影响交流铜损页。	Use AC foil resistance and leakage at each harmonic to solve phase shift and current at the target power. Applies only to AC Loss.
+求解完成   {:.0} ms    ·    最大网格变化 {:.2}%	Solved   {:.0} ms    ·    Max mesh change {:.2}%
+DAB 峰值超限	DAB peak over limit
+铜损超过目标功率的 10%	Copper loss > 10% of target
+带限峰值超限	Band peak over limit
+带限峰值仅供初筛	Screening only
+带限功率平衡	Band-limited power balance
+输入功率	Input power
+外接电阻损耗	External loss
+功率残差	Power residual
+带限峰值	Band-limited peak
+仅含所选奇次谐波。改变最高阶次复核电流、损耗与移相角。	Odd harmonics up to the chosen order only. Vary the order to check current, loss and phase shift.
+频变阻抗耦合需要 DAB 谐波激励	Impedance feedback requires DAB harmonics.
+所选谐波与频变阻抗下无法达到目标功率，请核对阶次或降低目标	Target power is out of range with this impedance. Check the harmonic order or lower the target.
+耦合工作点功率不平衡	Power balance failed at the coupled operating point.
+峰值超限判断随阶次改变	Cutoff affects limit check
+同功率下的阶次对比	Harmonic cutoff at target power
+功率不可达	Unreachable
+不同阶次的峰值跨过限值，请复核波形。	The peak crosses the limit as the cutoff changes. Check the waveform.

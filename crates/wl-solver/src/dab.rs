@@ -3,6 +3,7 @@ use std::f64::consts::{FRAC_PI_2, PI, SQRT_2, TAU};
 use wl_physics::Dab;
 use wl_types::{nonnegative, Error, Result};
 
+pub mod impedance;
 pub mod zvs;
 
 #[derive(Debug, Clone, Copy)]

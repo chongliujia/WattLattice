@@ -1,0 +1,24 @@
+逐匝电热反馈	Turn feedback
+逐匝收敛	Convergence
+逐匝迭代 CSV	Turn feedback CSV
+请先完成逐匝电热反馈	Solve with turn feedback first.
+逐匝反馈与双节点热网络不能同时启用	Select either turn feedback or the two-node thermal network.
+逐匝反馈需要开启 DAB 频变阻抗耦合	Turn feedback requires DAB impedance feedback.
+从环境温度起算，按每匝平均温度更新电导率，再求交流场和温度场。启用后关闭双节点热网络。	Start at ambient. Update conductivity from each turn mean and solve the AC and heat fields again. This disables the two-node thermal network.
+逐匝反馈超出 180 °C 电导率范围，请复核散热参数或降低负载	Temperature exceeds the 180 °C conductivity range. Check cooling or reduce load.
+逐匝电热反馈在 32 轮内未收敛	Turn feedback did not converge within 32 iterations.
+逐匝迭代的温度场无效	Invalid temperature field during turn feedback.
+逐匝反馈 {}    ·    映射铜损并求解温度场	Turn feedback {}    ·    Mapping losses and solving heat transfer
+逐匝反馈 {}    ·    最高匝温 {:.2} °C    ·    H{order}    ·    {res} / δ	Turn feedback {}    ·    Max. turn {:.2} °C    ·    H{order}    ·    {res} / δ
+逐匝收敛    ·    {} 次迭代	Turns converged in {} iterations
+逐匝 δ	Turn δ
+逐匝 σ	Turn σ
+稳态收敛检查	Steady-state convergence
+最大匝温残差	Max. turn residual
+最大节点变化	Max. nodal change
+收敛阈值	Tolerance
+首轮与稳态	First pass to steady state
+每匝用一个平均温度更新电导率。热源仅含窗口直段铜损，未计铁损和端部传热。	Conductivity uses one mean temperature per foil. Only straight-section copper losses heat the window. Core losses and end heat flow are excluded.
+热点	Hot spot
+迭代次数	Iterations
+电热迭代中    ·    已完成轮次预览	Solving    ·    Completed iterations

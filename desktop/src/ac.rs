@@ -1,5 +1,17 @@
 //! High-frequency study. A new request always snapshots geometry
 //! and excitation together. Calculations run off the UI thread.
+mod assembly;
+mod core_loss_plot;
+mod coupled_plot;
+mod feedback;
+mod feedback_plot;
+mod heat;
+mod heat_plot;
+mod material_plot;
+mod temperature;
+mod thermal_plot;
+mod time_plot;
+mod transient;
 use crate::{
     ac_plot::{self, Mode},
     design::{Design, Project},
@@ -18,15 +30,58 @@ use std::{
     time::{Duration, Instant},
 };
 use wl_studio::{
-    ac::{Input, Output, Settings},
+    ac::{
+        Feedback, FeedbackStep, HeatRequest, Input, Output, Settings, TimeStep, TransientSettings,
+    },
+    thermal,
     winding::Conductor,
 };
 
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+enum Request {
+    Fixed(Input),
+    Thermal(thermal::Input),
+}
+
+struct Solution {
+    ac: Output,
+    thermal: Option<thermal::Output>,
+}
+
+impl Request {
+    fn solve(
+        &self,
+        progress: impl FnMut(usize, f64, u32, usize) -> bool,
+        observe: impl FnMut(&FeedbackStep, &[bool]),
+        frame: impl FnMut(&TimeStep),
+    ) -> Result<Solution, String> {
+        match self {
+            Self::Fixed(input) => {
+                let ac = input.solve_streamed(progress, observe, frame)?;
+                Ok(Solution { ac, thermal: None })
+            }
+            Self::Thermal(input) => {
+                let (report, ac) = input.solve(progress)?;
+                Ok(Solution {
+                    ac,
+                    thermal: Some(report),
+                })
+            }
+        }
+    }
+}
+
 enum Update {
     Stage(Stage),
-    Done(Result<Box<Output>, String>, Duration),
+    Frame(Box<TimeStep>),
+    Trial(FeedbackStep, Vec<bool>),
+    Done(Result<Box<Solution>, String>, Duration),
 }
 struct Stage {
+    step: usize,
+    iteration: usize,
+    temperature_c: f64,
     order: u32,
     resolution: usize,
     started: Duration,
@@ -35,6 +90,9 @@ struct Worker {
     receive: mpsc::Receiver<Update>,
     cancel: Arc<AtomicBool>,
     start: Instant,
+    trials: Vec<FeedbackStep>,
+    frames: Vec<TimeStep>,
+    primary: Vec<bool>,
 }
 impl Drop for Worker {
     fn drop(&mut self) {
@@ -70,15 +128,54 @@ fn excitation(doc: &Project) -> Excitation {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+struct Snapshot {
+    design: Design,
+    ac: Settings,
+    excitation: Excitation,
+    thermal: Option<thermal::Settings>,
+    heat: Option<HeatRequest>,
+}
+impl From<&Project> for Snapshot {
+    fn from(d: &Project) -> Self {
+        Self {
+            design: d.design,
+            ac: d.ac,
+            excitation: excitation(d),
+            thermal: d.thermal,
+            heat: d.heat,
+        }
+    }
+}
+
+#[derive(Default, PartialEq, Clone, Copy, Hash)]
+enum Display {
+    #[default]
+    Field,
+    Point,
+    Thermal,
+    Temperature,
+    Materials,
+    CoreLoss,
+    Feedback,
+    Transient,
+}
+
 #[derive(Default)]
 pub struct Panel {
-    submitted: Option<(Design, Settings, Excitation)>,
+    submitted: Option<Snapshot>,
     worker: Option<Worker>,
-    result: Option<Box<Output>>,
+    result: Option<Box<Solution>>,
     status: String,
     time: Duration,
     stages: Vec<Stage>,
     pub history: bool,
+    display: Display,
+    last_thermal: thermal::Settings,
+    last_heat: HeatRequest,
+    last_assembly: wl_studio::heat::AssemblySettings,
+    last_time: TransientSettings,
+    replay: transient::Replay,
     pub export_note: Option<(String, Instant)>,
     pub selected: usize,
     pub mode: Mode,
@@ -90,10 +187,49 @@ impl Panel {
         self.worker.is_some()
     }
     pub fn matches(&self, d: &Project) -> bool {
-        self.submitted == Some((d.design, d.ac, excitation(d)))
+        self.submitted == Some(Snapshot::from(d))
     }
-    fn current(&self, d: &Project) -> Option<&Output> {
-        self.result.as_deref().filter(|_| self.matches(d))
+    pub(super) fn current(&self, d: &Project) -> Option<&Output> {
+        self.result
+            .as_ref()
+            .filter(|_| self.matches(d))
+            .map(|r| &r.ac)
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn showing_point(&self) -> bool {
+        self.display == Display::Point
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn showing_heat(&self) -> bool {
+        self.display == Display::Thermal
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn showing_local_loss(&self) -> bool {
+        self.display == Display::CoreLoss
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn showing_materials(&self) -> bool {
+        self.display == Display::Materials
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn showing_temperature(&self) -> bool {
+        self.display == Display::Temperature
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn trial_count(&self) -> usize {
+        self.worker.as_ref().map_or(0, |w| w.trials.len())
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn showing_feedback(&self) -> bool {
+        self.display == Display::Feedback
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn time_view(&self) -> (bool, Option<usize>, usize) {
+        (
+            self.display == Display::Transient,
+            self.replay.selected,
+            self.worker.as_ref().map_or(0, |w| w.frames.len()),
+        )
     }
     pub fn cancel(&self) {
         if let Some(w) = &self.worker {
@@ -107,7 +243,7 @@ impl Panel {
             .worker
             .as_ref()
             .map_or(self.time, |w| w.start.elapsed());
-        let fine = self.submitted.unwrap().1.resolution;
+        let fine = self.submitted.unwrap().ac.resolution;
         band(ui, "本次求解用时");
         let mut steps = vec![("准备激励".to_owned(), Duration::ZERO)];
         for stage in &self.stages {
@@ -116,7 +252,35 @@ impl Panel {
             } else {
                 "粗"
             };
-            steps.push((format!("{} 次    {mesh}网格", stage.order), stage.started));
+            if stage.step > 0 && steps.len() > stage.step {
+                continue;
+            }
+            let title = if stage.step > 0 {
+                let dt = self
+                    .submitted
+                    .and_then(|s| s.heat)
+                    .and_then(|h| h.transient)
+                    .unwrap()
+                    .dt_s;
+                format!("#{}   ·   {:.3} s", stage.step, stage.step as f64 * dt)
+            } else if stage.order == 0 {
+                "二维稳态导热".into()
+            } else if stage.iteration > 0 {
+                format!(
+                    "#{}   {:.1} °C   H{}  ·  {}",
+                    stage.iteration,
+                    stage.temperature_c,
+                    stage.order,
+                    crate::i18n::tr(if stage.resolution == fine {
+                        "细网格"
+                    } else {
+                        "粗网格"
+                    })
+                )
+            } else {
+                format!("{} 次    {mesh}网格", stage.order)
+            };
+            steps.push((title, stage.started));
         }
         for (i, (title, start)) in steps.iter().enumerate() {
             let end = steps.get(i + 1).map_or(elapsed, |(_, d)| *d);
@@ -138,14 +302,15 @@ impl Panel {
         );
         note(
             ui,
-            "条长表示该阶段占本次用时的比例。粗网格和细网格各计算一次，用于核对铜损变化。",
+            "条长表示该阶段占本次用时的比例。每次求解都用粗、细网格核对各阶铜损。",
             MUTED,
         );
     }
 }
-fn case(d: &Project) -> Result<Input, String> {
+fn case(d: &Project) -> Result<Request, String> {
     d.design.check()?;
     d.ac.check()?;
+    d.check_heat()?;
     let w = d.design.winding;
     if w.primary != Conductor::Foil || w.secondary != Conductor::Foil {
         return Err(
@@ -168,18 +333,107 @@ fn case(d: &Project) -> Result<Input, String> {
         Excitation::Invalid => return Err("请先检查 DAB 电路连线，或切换到正弦电流".into()),
         Excitation::Reference | Excitation::Sine => {}
     }
-    Ok(Input {
-        schema: "wl.ac-foil.v1".to_string(),
+    let mut ac = Input {
+        schema: "wl.ac-foil.v1".into(),
         window,
         settings: d.ac,
-    })
+        heat: d.heat,
+        core: d
+            .heat
+            .and_then(|h| h.assembly)
+            .map(|a| wl_studio::ac::CoreSpec {
+                geometry: a.local_loss.then_some(d.design.geometry),
+                area_mm2: d.design.area,
+                mass_kg: d.design.mass,
+                material: format!("{:?}", d.design.grade),
+            }),
+    };
+    if let Some(settings) = d.thermal {
+        settings.check()?;
+        if !d.ac.coupled {
+            return Err("电热迭代需要开启频变阻抗耦合".into());
+        }
+        // The independent fixed-temperature study keeps its setpoint in the
+        // project. In a thermal case the first AC field always starts at ambient.
+        ac.settings.temperature_c = settings.ambient_c;
+        Ok(Request::Thermal(thermal::Input {
+            schema: "wl.electrothermal.v1".into(),
+            ac,
+            settings,
+            material: format!("{:?}", d.design.grade),
+            area_mm2: d.design.area,
+            mass_kg: d.design.mass,
+        }))
+    } else {
+        if let Some(heat) = d.heat.filter(|h| h.feedback) {
+            ac.settings.temperature_c = heat.ambient_c;
+        }
+        Ok(Request::Fixed(ac))
+    }
 }
-fn csv(o: &Output) -> String {
-    let mut out=String::from("schema,source,order,frequency_hz,primary_rms_a,skin_mm,rac_mohm,rdc_mohm,leakage_uh,loss_w,dc_w,coarse_w,balance_error,current_error\n");
-    for h in &o.harmonics {
+
+fn thermal_csv(report: &thermal::Output) -> Vec<u8> {
+    let mut text = String::from(
+        "schema,source,iteration,winding_c,core_c,winding_w,dc_w,core_w,residual_c,phase_deg,rms_a,peak_a\n",
+    );
+    for (n, row) in report.steps.iter().enumerate() {
         writeln!(
+            text,
+            "wl.thermal-iterations.v1,simulation,{},{},{},{},{},{},{},{},{},{}",
+            n + 1,
+            row.winding_c,
+            row.core_c,
+            row.winding_w,
+            row.dc_w,
+            report.core_w,
+            row.residual_c,
+            row.phase_deg,
+            row.rms_a,
+            row.peak_a
+        )
+        .unwrap();
+    }
+    text.into_bytes()
+}
+
+fn csv(o: &Output, report: Option<&thermal::Output>) -> String {
+    let mut out = String::from("schema,source,order,frequency_hz,primary_rms_a,skin_mm,rac_mohm,rdc_mohm,leakage_uh,loss_w,dc_w,coarse_w,balance_error,current_error");
+    if o.coupled.is_some() {
+        out.push_str(",primary_re_a,primary_im_a,phase_deg,target_w,band_pin_w,band_pout_w,band_copper_w,band_external_w,band_rms_a,band_peak_a,peak_limit_a,band_balance_w,external_uh,resistance_mohm,excitation_status,peak_limit_sensitive");
+    }
+    if report.is_some() {
+        out.push_str(",ambient_c,winding_c,core_c,core_w");
+    }
+    if o.feedback.is_some() {
+        out.push_str(",max_skin_mm,iterations");
+    }
+    if o.transient.is_some() {
+        out.push_str(",time_s");
+    }
+    out.push('\n');
+    let schema = if o.transient.is_some() {
+        if o.coupled.is_some() {
+            "wl.ac-loss.v6"
+        } else {
+            "wl.ac-loss.v7"
+        }
+    } else if o.feedback.is_some() {
+        if o.coupled.is_some() {
+            "wl.ac-loss.v4"
+        } else {
+            "wl.ac-loss.v5"
+        }
+    } else if report.is_some() {
+        "wl.ac-loss.v3"
+    } else if o.coupled.is_some() {
+        "wl.ac-loss.v2"
+    } else {
+        "wl.ac-loss.v1"
+    };
+    for (i, h) in o.harmonics.iter().enumerate() {
+        write!(
             out,
-            "wl.ac-loss.v1,simulation,{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{schema},simulation,{},{},{},{},{},{},{},{},{},{},{},{}",
             h.order,
             h.frequency_hz,
             h.rms_a,
@@ -194,6 +448,43 @@ fn csv(o: &Output) -> String {
             h.current_error
         )
         .unwrap();
+        if let Some(p) = &o.coupled {
+            let [re, im] = p.currents_a[i];
+            write!(
+                out,
+                ",{re},{im},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                p.phase_deg,
+                p.target_w,
+                p.pin_w,
+                p.pout_w,
+                o.loss_w,
+                p.external_w,
+                p.rms_a,
+                p.peak_a,
+                p.peak_limit_a,
+                p.balance_w,
+                p.external_uh,
+                p.resistance_mohm,
+                o.excitation_status
+            )
+            .unwrap();
+            write!(out, ",{}", p.peak_limit_sensitive()).unwrap();
+        }
+        if let Some(t) = report {
+            write!(
+                out,
+                ",{},{},{},{}",
+                t.settings.ambient_c, t.winding_c, t.core_c, t.core_w
+            )
+            .unwrap();
+        }
+        if let Some(fb) = &o.feedback {
+            write!(out, ",{},{}", feedback::max_skin(h), fb.steps.len()).unwrap();
+            if let Some(trace) = &o.transient {
+                write!(out, ",{}", trace.steps.last().unwrap().time_s).unwrap();
+            }
+        }
+        out.push('\n');
     }
     out
 }
@@ -205,11 +496,53 @@ impl Studio {
         }
         let r = self
             .ac
-            .current(&self.doc)
+            .result
+            .as_deref()
+            .filter(|_| self.ac.matches(&self.doc))
             .ok_or("请先计算当前参数的交流铜损")?;
         match kind {
-            AcResults => serde_json::to_vec(r).map_err(|e| e.to_string()),
-            AcCsv => Ok(csv(r).into_bytes()),
+            AcResults => match &r.thermal {
+                Some(t) => serde_json::to_vec(&wl_studio::ThermalReport {
+                    thermal: t,
+                    ac: &r.ac,
+                }),
+                None => serde_json::to_vec(&r.ac),
+            }
+            .map_err(|e| e.to_string()),
+            AcCsv => Ok(csv(&r.ac, r.thermal.as_ref()).into_bytes()),
+            LocalLossCsv => assembly::local_csv(&r.ac),
+            MaterialsCsv => assembly::csv(&r.ac),
+            TransientCsv | TimeTurnsCsv => {
+                let time = r.ac.transient.as_ref().ok_or("请先完成瞬态热仿真")?;
+                if kind == TransientCsv {
+                    Ok(transient::csv(time))
+                } else {
+                    Ok(transient::turns(
+                        time,
+                        r.ac.heat.as_deref().ok_or("请先计算二维温度场")?,
+                    ))
+                }
+            }
+            FeedbackCsv | HeatCsv if r.ac.transient.is_some() => {
+                Err("请使用瞬态 CSV 或逐匝时序 CSV".into())
+            }
+            HeatCsv => {
+                r.ac.heat
+                    .as_deref()
+                    .map(|field| temperature::csv(field, r.ac.feedback.as_ref()))
+                    .ok_or_else(|| "请先计算二维温度场".into())
+            }
+            FeedbackCsv => {
+                r.ac.feedback
+                    .as_ref()
+                    .map(feedback::csv)
+                    .ok_or_else(|| "请先完成逐匝电热反馈".into())
+            }
+            ThermalCsv => r
+                .thermal
+                .as_ref()
+                .map(thermal_csv)
+                .ok_or_else(|| "请先完成电热迭代".into()),
             _ => Err("未知的交流数据类型".into()),
         }
     }
@@ -223,8 +556,9 @@ impl Studio {
         self.ac.history = false;
         self.ac.controls = false;
         self.ac.export_note = None;
-        self.ac.submitted = Some((self.doc.design, self.doc.ac, excitation(&self.doc)));
+        self.ac.submitted = Some(Snapshot::from(&self.doc));
         self.ac.selected = 0;
+        self.ac.replay = Default::default();
         self.ac.status = "准备逐匝网格".into();
         self.error.clear();
         let data = match case(&self.doc) {
@@ -242,35 +576,54 @@ impl Studio {
             receive,
             cancel: cancel.clone(),
             start,
+            trials: Vec::new(),
+            frames: Vec::new(),
+            primary: Vec::new(),
         });
         self.log(format!(
             "交流铜损    {}    {} kHz    {} °C",
             self.doc.design.winding.sequence(),
             self.doc.design.khz,
-            self.doc.ac.temperature_c
+            match &data {
+                Request::Thermal(t) => t.settings.ambient_c,
+                Request::Fixed(ac) => ac.settings.temperature_c,
+            }
         ));
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let outcome = data.solve(|order, res| {
-                if order != 0 {
-                    let stage = Stage {
-                        order,
-                        resolution: res,
-                        started: start.elapsed(),
-                    };
-                    if tx.send(Update::Stage(stage)).is_err() {
-                        return false;
+            let outcome = data.solve(
+                |iteration, temperature_c, order, res| {
+                    if order != 0 || res != 0 {
+                        let stage = Stage {
+                            step: 0,
+                            iteration,
+                            temperature_c,
+                            order,
+                            resolution: res,
+                            started: start.elapsed(),
+                        };
+                        if tx.send(Update::Stage(stage)).is_err() {
+                            return false;
+                        }
+                        ctx.request_repaint();
                     }
+                    !cancel.load(Ordering::Relaxed)
+                },
+                |step, primary| {
+                    let _ = tx.send(Update::Trial(step.clone(), primary.to_vec()));
                     ctx.request_repaint();
-                }
-                !cancel.load(Ordering::Relaxed)
-            });
+                },
+                |frame| {
+                    let _ = tx.send(Update::Frame(Box::new(frame.clone())));
+                    ctx.request_repaint();
+                },
+            );
             let _ = tx.send(Update::Done(outcome.map(Box::new), start.elapsed()));
             ctx.request_repaint();
         });
     }
     pub fn poll_ac(&mut self) {
-        while let Some(worker) = &self.ac.worker {
+        while let Some(worker) = &mut self.ac.worker {
             let update = match worker.receive.try_recv() {
                 Ok(msg) => msg,
                 Err(mpsc::TryRecvError::Empty) => break,
@@ -279,21 +632,55 @@ impl Studio {
                 }
             };
             match update {
-                Update::Stage(stage) => {
+                Update::Trial(step, primary) => {
+                    worker.trials.push(step);
+                    worker.primary = primary;
+                }
+                Update::Frame(frame) => {
+                    worker.frames.push(*frame);
+                }
+                Update::Stage(mut stage) => {
                     let (order, res) = (stage.order, stage.resolution);
+                    let local = self
+                        .ac
+                        .submitted
+                        .is_some_and(|snapshot| snapshot.heat.is_some_and(|h| h.feedback));
+                    let text = if let Some(t) = self
+                        .ac
+                        .submitted
+                        .and_then(|s| s.heat)
+                        .and_then(|h| h.transient)
+                    {
+                        stage.step = worker.frames.len() + 1;
+                        format!(
+                            "时间步 {} / {}    ·    {:.3} s    ·    迭代 {}",
+                            stage.step,
+                            t.steps,
+                            stage.step as f64 * t.dt_s,
+                            stage.iteration
+                        )
+                    } else if local && order == 0 {
+                        format!("逐匝反馈 {}    ·    映射铜损并求解温度场", stage.iteration)
+                    } else if local {
+                        format!("逐匝反馈 {}    ·    最高匝温 {:.2} °C    ·    H{order}    ·    {res} / δ",stage.iteration,stage.temperature_c)
+                    } else if order == 0 {
+                        "映射各阶铜损并求解二维温度场".into()
+                    } else if stage.iteration > 0 {
+                        format!(
+                            "热迭代 {}    ·    {:.2} °C    ·    H{order}    ·    {res} / δ",
+                            stage.iteration, stage.temperature_c
+                        )
+                    } else {
+                        format!(
+                            "第 {order} 次    ·    {}网格    ·    每个趋肤深度 {res} 个单元",
+                            if self.ac.submitted.is_some_and(|s| s.ac.resolution == res) {
+                                "细"
+                            } else {
+                                "粗"
+                            }
+                        )
+                    };
                     self.ac.stages.push(stage);
-                    let text = format!(
-                        "第 {order} 次    ·    {}网格    ·    每个趋肤深度 {res} 个单元",
-                        if self
-                            .ac
-                            .submitted
-                            .is_some_and(|(_, s, _)| s.resolution == res)
-                        {
-                            "细"
-                        } else {
-                            "粗"
-                        }
-                    );
                     self.ac.status = text.clone();
                     self.log(text);
                 }
@@ -309,8 +696,21 @@ impl Studio {
                                 let text = format!(
                                     "交流求解完成    {:.1} ms    ·    已计谐波铜损 {:.3} W",
                                     time.as_secs_f64() * 1000.,
-                                    output.loss_w
+                                    output.ac.loss_w
                                 );
+                                self.ac.display = if assembly::local(&output.ac).is_some() {
+                                    Display::CoreLoss
+                                } else if output.ac.transient.is_some() {
+                                    Display::Transient
+                                } else if output.ac.heat.is_some() {
+                                    Display::Temperature
+                                } else if output.thermal.is_some() {
+                                    Display::Thermal
+                                } else if output.ac.coupled.is_some() {
+                                    Display::Point
+                                } else {
+                                    Display::Field
+                                };
                                 self.ac.result = Some(output);
                                 text
                             }
@@ -367,6 +767,17 @@ impl Studio {
             action = Some(Winding);
         }
         let source = excitation(&self.doc);
+        let can_sweep = self.doc.thermal.is_none()
+            && !self.doc.heat.is_some_and(|h| h.feedback)
+            && self.doc.ac.coupled
+            && matches!(source, Excitation::Circuit { .. });
+        if can_sweep
+            && left
+                .add_enabled(!self.ac.running(), Button::new(crate::i18n::tr("功率扫描")))
+                .clicked()
+        {
+            action = Some(Operating);
+        }
         if source == Excitation::Reference {
             let msg = if compact {
                 "DAB 参考工况"
@@ -419,7 +830,14 @@ impl Studio {
         }
         let ready = self.ac.current(&self.doc).is_some();
         for (kind, label) in [
-            (AcCsv, "损耗 CSV"),
+            (
+                AcCsv,
+                if self.doc.heat.is_some_and(|h| h.transient.is_some()) {
+                    "末步损耗 CSV"
+                } else {
+                    "损耗 CSV"
+                },
+            ),
             (AcResults, "场数据"),
             (AcInput, "导出算例"),
         ] {
@@ -454,19 +872,20 @@ impl Studio {
             line(&p, r.right_top(), r.right_bottom(), BORDER);
         }
         let dirty = !self.ac.matches(&self.doc);
-        let valid = self.ac.current(&self.doc);
+        let valid = self.ac.result.as_deref().filter(|_| !dirty);
         if show_summary {
             let r = Rect::from_min_max(center.right_top(), body.max);
             let mut rail = ui.new_child(UiBuilder::new().max_rect(r));
             rail.spacing_mut().item_spacing = Vec2::ZERO;
-            if let Some(output) = valid {
+            if let Some(solution) = valid {
+                let output = &solution.ac;
                 let mut selected = self.ac.selected;
                 let mut history = self.ac.history;
                 let mut tabs = line_controls(&mut rail);
                 tabs.selectable_value(&mut history, false, crate::i18n::tr("计算结果"));
                 tabs.selectable_value(&mut history, true, crate::i18n::tr("求解过程"));
                 ScrollArea::vertical()
-                    .id_salt(("ac-results", history))
+                    .id_salt(("ac-results", history, self.ac.display))
                     .show(&mut rail, |ui| {
                         if history {
                             self.ac.timeline(ui);
@@ -478,8 +897,72 @@ impl Studio {
                                     &format!("{:.2} / {:.2} W", h.coarse_w, h.loss_w),
                                 );
                             }
+                        } else if self.ac.display == Display::CoreLoss {
+                            if assembly::local_summary(ui, output, self.ac.replay.selected) {
+                                action = Some(LocalLossCsv);
+                            }
+                        } else if self.ac.display == Display::Materials {
+                            if assembly::summary(ui, output) {
+                                action = Some(MaterialsCsv);
+                            }
+                        } else if let Some(trace) = output.transient.as_ref().filter(|_| {
+                            matches!(self.ac.display, Display::Temperature | Display::Transient)
+                        }) {
+                            let (history, turns) = transient::summary(
+                                ui,
+                                trace,
+                                self.ac.replay.selected,
+                                output.heat.as_deref().unwrap(),
+                            );
+                            if history {
+                                action = Some(TransientCsv);
+                            }
+                            if turns {
+                                action = Some(TimeTurnsCsv);
+                            }
+                        } else if let Some(fb) = output
+                            .feedback
+                            .as_ref()
+                            .filter(|_| self.ac.display == Display::Feedback)
+                        {
+                            if feedback::summary(
+                                ui,
+                                fb,
+                                output.heat.as_ref().and_then(|h| h.assembly.as_ref()),
+                            ) {
+                                action = Some(FeedbackCsv);
+                            }
+                        } else if let Some(field) = output
+                            .heat
+                            .as_deref()
+                            .filter(|_| self.ac.display == Display::Temperature)
+                        {
+                            let model_c = solution
+                                .thermal
+                                .as_ref()
+                                .map_or(self.doc.ac.temperature_c, |t| t.winding_c);
+                            if temperature::summary(
+                                ui,
+                                field,
+                                model_c,
+                                solution.thermal.is_some(),
+                                output.feedback.as_ref(),
+                            ) {
+                                action = Some(HeatCsv);
+                            }
+                        } else if let Some(heat) = solution
+                            .thermal
+                            .as_ref()
+                            .filter(|_| self.ac.display == Display::Thermal)
+                        {
+                            if heat::summary(ui, heat, output) {
+                                action = Some(ThermalCsv);
+                            }
                         } else {
-                            summary(ui, output, &mut selected);
+                            if let Some(heat) = &solution.thermal {
+                                row(ui, "迭代铜温", &format!("{:.2} °C", heat.winding_c));
+                            }
+                            summary(ui, output, &mut selected, self.ac.display == Display::Point);
                         }
                     });
                 self.ac.selected = selected;
@@ -503,7 +986,8 @@ impl Studio {
         let status = Rect::from_min_max(body.left_bottom(), area.max);
         let color;
         let mut footer;
-        if let Some(output) = self.ac.result.as_deref().filter(|_| !dirty) {
+        if let Some(solution) = valid {
+            let output = &solution.ac;
             let h = &output.harmonics[self.ac.selected];
             let controls = Rect::from_min_size(center.min, vec2(center.width(), 46.));
             let mut strip = ui.new_child(
@@ -512,18 +996,118 @@ impl Studio {
                     .layout(Layout::left_to_right(Align::Center)),
             );
             strip.spacing_mut().item_spacing.x = 5.;
-            for (mode, text) in [
+            if output.transient.is_some() {
+                strip.selectable_value(
+                    &mut self.ac.display,
+                    Display::Transient,
+                    crate::i18n::tr("热响应"),
+                );
+            }
+            if output.heat.is_some() {
+                strip.selectable_value(
+                    &mut self.ac.display,
+                    Display::Temperature,
+                    crate::i18n::tr("温度场"),
+                );
+            }
+            if output.heat.as_ref().is_some_and(|h| h.assembly.is_some()) {
+                strip.selectable_value(
+                    &mut self.ac.display,
+                    Display::Materials,
+                    crate::i18n::tr("材料分区"),
+                );
+            }
+            if assembly::local(output).is_some() {
+                strip.selectable_value(
+                    &mut self.ac.display,
+                    Display::CoreLoss,
+                    crate::i18n::tr("局部铁损"),
+                );
+            }
+            if output.feedback.is_some() && output.transient.is_none() {
+                strip.selectable_value(
+                    &mut self.ac.display,
+                    Display::Feedback,
+                    crate::i18n::tr("逐匝收敛"),
+                );
+            }
+            if solution.thermal.is_some() {
+                strip.selectable_value(
+                    &mut self.ac.display,
+                    Display::Thermal,
+                    crate::i18n::tr("热平衡"),
+                );
+            }
+            if output.coupled.is_some() {
+                strip.selectable_value(
+                    &mut self.ac.display,
+                    Display::Point,
+                    crate::i18n::tr("耦合工作点"),
+                );
+                strip.separator();
+            }
+            let modes = [
                 (Mode::Current, "电流密度"),
                 (Mode::Eddy, "涡流分量"),
                 (Mode::Loss, "损耗密度"),
                 (Mode::Flux, "磁通密度"),
-            ] {
-                strip.selectable_value(&mut self.ac.mode, mode, crate::i18n::tr(text));
+            ];
+            // Leave room for the mesh toggle even with both heat views.
+            let field_width = type_size(&p, 564.);
+            if strip.available_width() < field_width {
+                let title = if self.ac.display != Display::Field {
+                    "查看场图"
+                } else {
+                    modes
+                        .iter()
+                        .find(|(mode, _)| *mode == self.ac.mode)
+                        .unwrap()
+                        .1
+                };
+                ComboBox::from_id_salt("ac-view")
+                    .width((strip.available_width() - 80.).clamp(86., 148.))
+                    .selected_text(crate::i18n::tr(title))
+                    .show_ui(&mut strip, |ui| {
+                        for (mode, text) in modes {
+                            if ui
+                                .selectable_label(
+                                    self.ac.display == Display::Field && self.ac.mode == mode,
+                                    crate::i18n::tr(text),
+                                )
+                                .clicked()
+                            {
+                                self.ac.mode = mode;
+                                self.ac.display = Display::Field;
+                            }
+                        }
+                    });
+            } else {
+                for (mode, text) in modes {
+                    if strip
+                        .selectable_label(
+                            self.ac.display == Display::Field && self.ac.mode == mode,
+                            crate::i18n::tr(text),
+                        )
+                        .clicked()
+                    {
+                        self.ac.mode = mode;
+                        self.ac.display = Display::Field;
+                    }
+                }
             }
-            strip.separator();
-            strip.checkbox(&mut self.ac.mesh, crate::i18n::tr("网格"));
-            if center.width() > 620. {
-                let note = format!("Q1    {} 单元", h.cells.len());
+            if matches!(self.ac.display, Display::Field | Display::Temperature) {
+                strip.separator();
+                strip.checkbox(&mut self.ac.mesh, crate::i18n::tr("网格"));
+            }
+            if matches!(self.ac.display, Display::Field | Display::Temperature)
+                && strip.available_width() > 145.
+            {
+                let count = if self.ac.display == Display::Temperature {
+                    output.heat.as_ref().map_or(0, |f| f.turn.len())
+                } else {
+                    h.cells.len()
+                };
+                let note = format!("Q1    {} 单元", count);
                 label(
                     &p,
                     controls.right_center() - vec2(15., 0.),
@@ -533,36 +1117,178 @@ impl Studio {
                     MUTED,
                 );
             }
+            if self.ac.display != Display::Temperature {
+                self.ac.replay.playing = None;
+            }
             let surface = Rect::from_min_max(controls.left_bottom(), center.max);
             p.rect_filled(surface, 0, rgb(0xf7fafc));
             line(&p, surface.left_top(), surface.right_top(), BORDER);
-            ac_plot::plot(ui, surface, h, self.ac.mode, self.ac.mesh);
-            let peak = output.excitation_status == "PEAK_LIMIT";
+            if self.ac.display == Display::CoreLoss {
+                core_loss_plot::show(
+                    ui,
+                    surface,
+                    output.heat.as_deref().unwrap(),
+                    assembly::temperatures(output, self.ac.replay.selected),
+                );
+            } else if self.ac.display == Display::Materials {
+                material_plot::show(ui, surface, output.heat.as_deref().unwrap());
+            } else if let Some(trace) = output
+                .transient
+                .as_ref()
+                .filter(|_| self.ac.display == Display::Transient)
+            {
+                time_plot::show(
+                    ui,
+                    surface,
+                    &trace.steps,
+                    output.heat.as_ref().unwrap().ambient_c,
+                    &mut self.ac.replay.selected,
+                );
+            } else if let Some(field) = output
+                .heat
+                .as_deref()
+                .filter(|_| self.ac.display == Display::Temperature)
+            {
+                if let Some(trace) = &output.transient {
+                    self.ac.replay.show(ui, surface, trace, field, self.ac.mesh);
+                } else {
+                    heat_plot::show(ui, surface, field, self.ac.mesh);
+                }
+            } else if let Some(fb) = output
+                .feedback
+                .as_ref()
+                .filter(|_| self.ac.display == Display::Feedback)
+            {
+                if let Some(heat) = &output.heat {
+                    feedback_plot::show(ui, surface, &fb.steps, fb.tolerance_k, &heat.primary);
+                }
+            } else if let Some(heat) = solution
+                .thermal
+                .as_ref()
+                .filter(|_| self.ac.display == Display::Thermal)
+            {
+                thermal_plot::show(ui, surface, heat);
+            } else if self.ac.display == Display::Point {
+                coupled_plot::show(ui, surface, output, &mut self.ac.selected);
+            } else {
+                ac_plot::plot(ui, surface, h, self.ac.mode, self.ac.mesh);
+            }
+            let peak = matches!(output.excitation_status, "PEAK_LIMIT" | "BAND_PEAK_LIMIT")
+                || output.transient.as_ref().is_some_and(|t| {
+                    t.steps
+                        .iter()
+                        .any(|s| s.peak_a.is_some_and(|a| a > self.doc.design.limit))
+                });
             let high = self.doc.ac.dab && output.loss_w > self.doc.design.kw * 100.;
-            color = if peak || high || output.mesh_change() > 0.03 {
+            let sensitive = output
+                .coupled
+                .as_ref()
+                .is_some_and(|p| p.peak_limit_sensitive());
+            let too_hot = output
+                .heat
+                .as_ref()
+                .is_some_and(|field| field.peak_c > 180.);
+            color = if too_hot || peak || sensitive || high || output.mesh_change() > 0.03 {
                 WARN
             } else {
                 TEAL
             };
-            footer = format!(
-                "求解完成   {:.0} ms    ·    最大网格变化 {:.2}%    ·    {}{}{}",
+            let mut notes = vec![crate::i18n::tr(format!(
+                "求解完成   {:.0} ms    ·    最大网格变化 {:.2}%",
                 self.ac.time.as_secs_f64() * 1000.,
-                100. * output.mesh_change(),
-                if peak {
-                    "DAB 峰值超限    ·    "
+                100. * output.mesh_change()
+            ))];
+            if let Some(t) = &solution.thermal {
+                notes.push(crate::i18n::tr(format!(
+                    "热平衡    ·    {} 次迭代",
+                    t.steps.len()
+                )));
+            }
+            if let Some(trace) = &output.transient {
+                notes.push(crate::i18n::tr(format!(
+                    "瞬态 {} 步    ·    末步 {:.3} s",
+                    trace.steps.len(),
+                    trace.steps.last().unwrap().time_s
+                )));
+            } else if let Some(fb) = &output.feedback {
+                notes.push(crate::i18n::tr(format!(
+                    "逐匝收敛    ·    {} 次迭代",
+                    fb.steps.len()
+                )));
+            }
+            if too_hot {
+                notes.push(crate::i18n::tr("热点超出铜电导率模型范围"));
+            }
+            if peak {
+                notes.push(crate::i18n::tr(if output.coupled.is_some() {
+                    "带限峰值超限"
                 } else {
-                    ""
+                    "DAB 峰值超限"
+                }));
+            }
+            if sensitive {
+                notes.push(crate::i18n::tr("峰值超限判断随阶次改变"));
+            }
+            if high {
+                notes.push(crate::i18n::tr("铜损超过目标功率的 10%"));
+            }
+            notes.push(crate::i18n::tr(if output.coupled.is_some() {
+                "带限峰值仅供初筛"
+            } else if self.doc.ac.dab {
+                "仅计所选谐波，损耗未反馈至 DAB"
+            } else {
+                "正弦电流激励，仅计窗口直段"
+            }));
+            footer = notes.join("    ·    ");
+        } else if let Some(worker) = self.ac.worker.as_ref().filter(|w| {
+            !dirty
+                && (!w.trials.is_empty() || !w.frames.is_empty())
+                && center.width() >= 435.
+                && center.height() >= 356.
+        }) {
+            // Render only completed iterations. Exports and steady-state
+            // summaries stay locked until the numerical tests pass.
+            color = BLUE;
+            let head = center.with_max_y(center.top() + 46.);
+            let icon = head.left_center() + vec2(23., 0.);
+            Spinner::new()
+                .color(TEAL)
+                .paint_at(ui, Rect::from_center_size(icon, vec2(18., 18.)));
+            label(
+                &p,
+                icon + vec2(21., 0.),
+                Align2::LEFT_CENTER,
+                if worker.frames.is_empty() {
+                    "电热迭代中    ·    已完成轮次预览"
+                } else {
+                    "热响应    ·    已完成时间步预览"
                 },
-                if high {
-                    "铜损超过目标功率的 10%    ·    "
-                } else {
-                    ""
-                },
-                if self.doc.ac.dab {
-                    "仅计所选谐波，损耗未反馈至 DAB"
-                } else {
-                    "正弦电流激励，仅计窗口直段"
-                }
+                14.,
+                BLUE,
+            );
+            let plot = center.with_min_y(head.bottom());
+            if !worker.frames.is_empty() {
+                let ambient = self.ac.submitted.and_then(|s| s.heat).unwrap().ambient_c;
+                time_plot::show(
+                    ui,
+                    plot,
+                    &worker.frames,
+                    ambient,
+                    &mut self.ac.replay.selected,
+                );
+            } else {
+                feedback_plot::show(
+                    ui,
+                    plot,
+                    &worker.trials,
+                    Feedback::TOLERANCE_K,
+                    &worker.primary,
+                );
+            }
+            footer = format!(
+                "正在求解    {:.0} ms    ·    {}",
+                worker.start.elapsed().as_secs_f64() * 1000.,
+                self.ac.status
             );
         } else {
             p.rect_filled(center, 0, rgb(0xf7fafc));
@@ -607,7 +1333,13 @@ impl Studio {
         }
         if let Some((msg, at)) = &self.ac.export_note {
             if let Some(remaining) = Duration::from_secs(3).checked_sub(at.elapsed()) {
-                footer = format!("{msg}    ·    {footer}");
+                // Localize separately: the save message treats everything after
+                // its prefix as a literal file name.
+                footer = format!(
+                    "{}    ·    {}",
+                    crate::i18n::tr(msg),
+                    crate::i18n::tr(footer)
+                );
                 ui.ctx().request_repaint_after(remaining);
             }
         }
@@ -623,15 +1355,25 @@ impl Studio {
             16.,
             color,
         );
-        label(
-            &p.with_clip_rect(status),
-            status.left_center() + vec2(33., 0.),
-            Align2::LEFT_CENTER,
-            footer,
-            13.,
-            color,
+        let mut text = ui.new_child(
+            UiBuilder::new()
+                .max_rect(Rect::from_min_max(
+                    status.min + vec2(33., 0.),
+                    status.max - vec2(8., 0.),
+                ))
+                .layout(Layout::left_to_right(Align::Center)),
         );
-        if let Some(a) = action {
+        text.add(
+            Label::new(
+                RichText::new(crate::i18n::tr(footer))
+                    .color(color)
+                    .size(type_size(&p, 13.)),
+            )
+            .truncate(),
+        );
+        if action == Some(Operating) {
+            self.open_foil_sweep(ui.ctx());
+        } else if let Some(a) = action {
             self.dispatch(a, ui.ctx());
         }
     }
@@ -667,52 +1409,208 @@ impl Studio {
         child.spacing_mut().item_spacing = Vec2::ZERO;
         let prev = self.edit();
         let circuit_dab = self.doc.circuit.is_dab() && !self.doc.circuit.manual_phase;
-        ScrollArea::vertical().id_salt("ac-controls").show(&mut child,|ui|{
-            let d=&mut self.doc.design;
-            let s=&mut self.doc.ac;
-            band(ui,"电流激励");
+        ScrollArea::vertical()
+            .id_salt("ac-controls")
+            .show(&mut child, |ui| {
+                self.ac_parameters(ui, circuit_dab);
+            });
+        self.record_edit(prev, ui.input(|i| i.pointer.primary_down()));
+    }
+
+    fn ac_parameters(&mut self, ui: &mut Ui, circuit_dab: bool) {
+        let d = &mut self.doc.design;
+        let s = &mut self.doc.ac;
+        band(ui, "电流激励");
+        {
+            let mut modes = line_controls(ui);
+            modes.selectable_value(
+                &mut s.dab,
+                true,
+                crate::i18n::tr(if circuit_dab {
+                    "DAB 电路谐波"
+                } else {
+                    "DAB 参考谐波"
+                }),
+            );
+            if modes
+                .selectable_value(&mut s.dab, false, crate::i18n::tr("正弦电流"))
+                .clicked()
             {
-                let mut modes=line_controls(ui);
-                modes.selectable_value(&mut s.dab,true,crate::i18n::tr(if circuit_dab {"DAB 电路谐波"} else {"DAB 参考谐波"}));
-                modes.selectable_value(&mut s.dab,false,crate::i18n::tr("正弦电流"));
+                s.coupled = false;
+                self.doc.thermal = None;
             }
-            input(ui,"基波频率",&mut d.khz,"kHz",0.001..=10000.,1.);
-            if s.dab {
-                row(ui,"目标功率",&format!("{} kW",d.kw));
-                row(ui,"两侧电压",&format!("{} / {} V",d.vin,d.vout));
-                let mut modes=line_controls(ui);
-                modes.colored_label(MUTED,crate::i18n::tr("最高阶"));
-                for n in [1,3,5,7] {
-                    modes.selectable_value(&mut s.max_order,n,crate::i18n::tr(n.to_string()));
+        }
+        input(ui, "基波频率", &mut d.khz, "kHz", 0.001..=10000., 1.);
+        if s.dab {
+            let local = self.doc.heat.is_some_and(|field| field.feedback);
+            if local {
+                s.coupled = true;
+            }
+            line_controls(ui)
+                .add_enabled(
+                    !local,
+                    Checkbox::new(&mut s.coupled, crate::i18n::tr("频变阻抗耦合")),
+                )
+                .on_disabled_hover_text(crate::i18n::tr("逐匝反馈需要开启 DAB 频变阻抗耦合"))
+                .on_hover_text(crate::i18n::tr(
+                    "用各阶铜箔交流电阻与漏感重新求解目标功率下的移相角和电流。仅影响交流铜损页。",
+                ));
+            if !s.coupled {
+                self.doc.thermal = None;
+            }
+            let mut enabled = self.doc.thermal.is_some();
+            if line_controls(ui)
+                .checkbox(&mut enabled, crate::i18n::tr("电热迭代"))
+                .on_hover_text(crate::i18n::tr(
+                    "根据绕组温度反复求解交流场和 DAB 电流。启用时同时开启频变阻抗耦合。",
+                ))
+                .changed()
+            {
+                if enabled {
+                    s.coupled = true;
+                    let mut network = self.ac.last_thermal;
+                    if let Some(field) = &mut self.doc.heat {
+                        field.feedback = false;
+                        field.transient = None;
+                        field.assembly = None;
+                        network.ambient_c = field.ambient_c;
+                    }
+                    self.doc.thermal = Some(network);
+                } else {
+                    self.doc.thermal = None;
+                }
+            }
+            row(ui, "目标功率", &format!("{} kW", d.kw));
+            row(ui, "两侧电压", &format!("{} / {} V", d.vin, d.vout));
+            let mut modes = line_controls(ui);
+            modes.colored_label(MUTED, crate::i18n::tr("最高阶"));
+            for n in [1, 3, 5, 7] {
+                modes.selectable_value(&mut s.max_order, n, crate::i18n::tr(n.to_string()));
+            }
+        } else {
+            input(ui, "原边有效值", &mut s.sine_rms_a, "A", 0.001..=1e6, 1.);
+        }
+        let mut enabled = self.doc.heat.is_some();
+        if line_controls(ui)
+            .checkbox(&mut enabled, crate::i18n::tr("二维温度场"))
+            .on_hover_text(crate::i18n::tr(
+                "将各阶窗口铜损映射到同一网格。开启逐匝电热反馈后可选瞬态热仿真。",
+            ))
+            .changed()
+        {
+            self.doc.heat = enabled.then_some(HeatRequest {
+                feedback: self.doc.thermal.is_none() && self.ac.last_heat.feedback,
+                ..self.ac.last_heat
+            });
+        }
+        if let Some(field) = &mut self.doc.heat {
+            line_controls(ui)
+                .checkbox(&mut field.feedback, crate::i18n::tr("逐匝电热反馈"))
+                .on_hover_text(crate::i18n::tr(
+                    "从环境温度起算，按每匝平均温度更新电导率，再求交流场和温度场。启用后关闭双节点热网络。",
+                ));
+            if field.feedback {
+                self.doc.thermal = None;
+                s.coupled = s.dab;
+                let mut enabled = field.transient.is_some();
+                if line_controls(ui)
+                    .checkbox(&mut enabled, crate::i18n::tr("瞬态热仿真"))
+                    .on_hover_text(crate::i18n::tr(
+                        "按秒推进温度场。初段按设定比例加载，随后使用目标功率或正弦电流。",
+                    ))
+                    .changed()
+                {
+                    field.transient = enabled.then_some(self.ac.last_time);
+                }
+                if s.dab {
+                    let mut include = field.assembly.is_some();
+                    if line_controls(ui)
+                        .checkbox(&mut include, crate::i18n::tr("磁芯与绝缘"))
+                        .on_hover_text(crate::i18n::tr("在窗口外添加等体积磁芯框。采用 N87 参考铁损，分开设置匝间、层间绝缘与填充材料。"))
+                        .changed()
+                    {
+                        field.assembly = include.then_some(self.ac.last_assembly);
+                    }
+                    if let Some(a) = &mut field.assembly {
+                        line_controls(ui).checkbox(&mut a.local_loss, crate::i18n::tr("按局部磁密发热"))
+                            .on_hover_text(crate::i18n::tr("按磁芯 FEM 每个三角形的峰值磁密计算铁损，并映射到热框。仅支持无气隙圆角矩形，局部磁密须在 15 至 60 mT 之间。"));
+                    }
+                } else {
+                    field.assembly = None;
+                }
+                if let Some(t) = &mut field.transient {
+                    transient::controls(ui, t, s.dab, field.assembly.as_mut());
+                    self.ac.last_time = *t;
                 }
             } else {
-                input(ui,"原边有效值",&mut s.sine_rms_a,"A",0.001..=1e6,1.);
+                field.transient = None;
+                field.assembly = None;
             }
-            band(ui,"铜箔参数");
-            input(ui,"铜温",&mut s.temperature_c,"°C",0.0..=180.,1.);
-            let mut pct=s.fill*100.;
-            input(ui,"铜厚占比",&mut pct,"%",10.0..=100.,1.);
-            if pct!=s.fill*100. {s.fill=pct*0.01;}
-            row(ui,"电导率",&format!("{:.2} MS/m",s.conductivity()*1e-6));
-            row(ui,"排列",&d.winding.sequence());
-            winding_row(ui, &format!("{} / {} 匝", d.np, d.ns), |ui| {
-                row(ui, "原边匝数", &d.np.to_string());
-                row(ui, "副边匝数", &d.ns.to_string());
-            });
-            row(ui,"原边单匝铜厚",&format!("{:.3} mm",s.fill*d.tp/d.np as f64));
-            row(ui,"副边单匝铜厚",&format!("{:.3} mm",s.fill*d.ts/d.ns as f64));
-            row(ui,"等效直段",&format!("{} mm",d.length));
-            band(ui,"网格与模型");
-            {
-                let mut modes=line_controls(ui);
-                for (res,name) in [(2,"标准    2 / δ"),(4,"精细    4 / δ")] {
-                    modes.selectable_value(&mut s.resolution,res,crate::i18n::tr(name)).on_hover_text(crate::i18n::tr("每个趋肤深度的厚度方向单元数，另用半数划分复算"));
-                }
+        }
+        if let Some(heat) = &mut self.doc.thermal {
+            heat::controls(ui, heat);
+            self.ac.last_thermal = *heat;
+        }
+        if let Some(field) = &mut self.doc.heat {
+            temperature::controls(ui, field, self.doc.thermal.map(|t| t.ambient_c));
+            if let Some(a) = &mut field.assembly {
+                assembly::controls(ui, a, d, field.transient.is_some());
+                self.ac.last_assembly = *a;
             }
-            note(ui,"每匝铜箔在厚度方向占一个匝距，余量分到两面作为绝缘。各匝电流独立约束。",MUTED);
-            note(ui,"窗口壁按理想高磁导边界处理。忽略端部、磁芯损耗及温升。涡流分量为扣除每匝均匀电流后的部分。",MUTED);
+            self.ac.last_heat = *field;
+        }
+        band(ui, "铜箔参数");
+        let fixed = self.doc.thermal.is_none() && !self.doc.heat.is_some_and(|h| h.feedback);
+        if fixed {
+            input(ui, "铜温", &mut s.temperature_c, "°C", 0.0..=180., 1.);
+        }
+        let mut pct = s.fill * 100.;
+        input(ui, "铜厚占比", &mut pct, "%", 10.0..=100., 1.);
+        if pct != s.fill * 100. {
+            s.fill = pct * 0.01;
+        }
+        if fixed {
+            row(
+                ui,
+                "电导率",
+                &format!("{:.2} MS/m", s.conductivity() * 1e-6),
+            );
+        }
+        row(ui, "排列", &d.winding.sequence());
+        winding_row(ui, &format!("{} / {} 匝", d.np, d.ns), |ui| {
+            row(ui, "原边匝数", &d.np.to_string());
+            row(ui, "副边匝数", &d.ns.to_string());
         });
-        self.record_edit(prev, ui.input(|i| i.pointer.primary_down()));
+        row(
+            ui,
+            "原边单匝铜厚",
+            &format!("{:.3} mm", s.fill * d.tp / d.np as f64),
+        );
+        row(
+            ui,
+            "副边单匝铜厚",
+            &format!("{:.3} mm", s.fill * d.ts / d.ns as f64),
+        );
+        row(ui, "等效直段", &format!("{} mm", d.length));
+        band(ui, "网格与模型");
+        {
+            let mut modes = line_controls(ui);
+            for (res, name) in [(2, "标准    2 / δ"), (4, "精细    4 / δ")] {
+                modes
+                    .selectable_value(&mut s.resolution, res, crate::i18n::tr(name))
+                    .on_hover_text(crate::i18n::tr(
+                        "每个趋肤深度的厚度方向单元数，另用半数划分复算",
+                    ));
+            }
+        }
+        note(
+            ui,
+            "每匝铜箔在厚度方向占一个匝距，余量分到两面作为绝缘。各匝电流独立约束。",
+            MUTED,
+        );
+        if self.doc.thermal.is_none() && self.doc.heat.is_none() {
+            note(ui,"窗口壁按理想高磁导边界处理。忽略端部、磁芯损耗及温升。涡流分量为扣除每匝均匀电流后的部分。",MUTED);
+        }
     }
 }
 
@@ -741,7 +1639,7 @@ fn winding_losses(ui: &mut Ui, primary: f64, secondary: f64) {
     });
 }
 
-fn summary(ui: &mut Ui, o: &Output, selected: &mut usize) {
+fn summary(ui: &mut Ui, o: &Output, selected: &mut usize, show_point: bool) {
     let dab = o.excitation_status != "SINE";
     band(
         ui,
@@ -771,14 +1669,34 @@ fn summary(ui: &mut Ui, o: &Output, selected: &mut usize) {
     row(ui, "均匀电流损耗", &format!("{:.2} W", o.dc_w));
     row(ui, "附加铜损", &format!("{:.2} W", o.loss_w - o.dc_w));
     winding_losses(ui, o.primary_w, o.secondary_w);
-    if dab {
-        row(
-            ui,
-            "电流均方覆盖",
-            &format!("{:.3} %", 100. * o.included_i2_fraction),
-        );
+    if let Some(p) = &o.coupled {
+        band(ui, "带限功率平衡");
+        row(ui, "输入功率", &format!("{:.3} kW", p.pin_w * 0.001));
+        row(ui, "输出功率", &format!("{:.3} kW", p.pout_w * 0.001));
+        row(ui, "外接电阻损耗", &format!("{:.2} W", p.external_w));
+        let residual = if p.balance_w == 0. {
+            "0 W".into()
+        } else {
+            format!("{:.2e} W", p.balance_w)
+        };
+        row(ui, "功率残差", &residual);
+        if !show_point {
+            row(ui, "移相角", &format!("{:.3}°", p.phase_deg));
+            row(ui, "原边有效值", &format!("{:.2} A", p.rms_a));
+            row(ui, "带限峰值", &format!("{:.2} A", p.peak_a));
+        }
+    } else if let Some(coverage) = o.included_i2_fraction.filter(|_| dab) {
+        row(ui, "电流均方覆盖", &format!("{:.3} %", 100. * coverage));
     }
-    band(ui, "分次结果");
+    let comparison = o.coupled.as_ref().filter(|_| show_point);
+    band(
+        ui,
+        if comparison.is_some() {
+            "同功率下的阶次对比"
+        } else {
+            "分次结果"
+        },
+    );
     let head = spot(ui, ui.available_width(), 30.);
     let cols = |ui: &Ui, r: Rect, a: String, b: String, c: String, color: Color32| {
         label(
@@ -806,35 +1724,82 @@ fn summary(ui: &mut Ui, o: &Output, selected: &mut usize) {
             color,
         );
     };
-    cols(
-        ui,
-        head,
-        "阶次".into(),
-        "电流 A".into(),
-        "铜损 W".into(),
-        MUTED,
-    );
-    for (i, h) in o.harmonics.iter().enumerate() {
-        let (r, hit) = ui.allocate_exact_size(vec2(ui.available_width(), 34.), Sense::click());
-        if hit.hovered() || *selected == i {
-            ui.painter()
-                .rect_filled(r, 0, if *selected == i { MINT } else { BG });
-        }
-        if hit
-            .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(crate::i18n::tr("点击查看本阶磁场与损耗"))
-            .clicked()
-        {
-            *selected = i;
-        }
+    if let Some(p) = comparison {
         cols(
             ui,
-            r,
-            format!("{} 次", h.order),
-            format!("{:.3}", h.rms_a),
-            format!("{:.2}", h.loss_w),
-            if *selected == i { TEAL } else { INK },
+            head,
+            "最高阶".into(),
+            "峰值 A".into(),
+            "铜损 W".into(),
+            MUTED,
         );
+        for h in &o.harmonics {
+            let area = spot(ui, ui.available_width(), 32.);
+            let lower = p.lower_bands.iter().find(|b| b.max_order == h.order);
+            let (peak, loss) = match lower {
+                Some(b) => match &b.point {
+                    Some(point) => (point.peak_a, point.copper_w),
+                    None => {
+                        cols(
+                            ui,
+                            area,
+                            h.order.to_string(),
+                            "—".into(),
+                            "功率不可达".into(),
+                            MUTED,
+                        );
+                        continue;
+                    }
+                },
+                None => {
+                    ui.painter().rect_filled(area, 0., MINT);
+                    (p.peak_a, o.loss_w)
+                }
+            };
+            let color = if peak > p.peak_limit_a { WARN } else { INK };
+            cols(
+                ui,
+                area,
+                h.order.to_string(),
+                format!("{peak:.2}"),
+                format!("{loss:.2}"),
+                color,
+            );
+        }
+        if p.peak_limit_sensitive() {
+            note(ui, "不同阶次的峰值跨过限值，请复核波形。", WARN);
+        }
+    } else {
+        cols(
+            ui,
+            head,
+            "阶次".into(),
+            "电流 A".into(),
+            "铜损 W".into(),
+            MUTED,
+        );
+        for (i, h) in o.harmonics.iter().enumerate() {
+            let (r, hit) = ui.allocate_exact_size(vec2(ui.available_width(), 34.), Sense::click());
+            if hit.hovered() || *selected == i {
+                ui.painter()
+                    .rect_filled(r, 0, if *selected == i { MINT } else { BG });
+            }
+            if hit
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .on_hover_text(crate::i18n::tr("点击查看本阶磁场与损耗"))
+                .clicked()
+            {
+                *selected = i;
+            }
+            cols(
+                ui,
+                r,
+                format!("{} 次", h.order),
+                format!("{:.3}", h.rms_a),
+                format!("{:.2}", h.loss_w),
+                if *selected == i { TEAL } else { INK },
+            );
+        }
     }
     let h = &o.harmonics[*selected];
     band(
@@ -845,7 +1810,15 @@ fn summary(ui: &mut Ui, o: &Output, selected: &mut usize) {
             h.frequency_hz * 0.001
         ),
     );
-    row(ui, "趋肤深度 δ", &format!("{:.4} mm", h.skin_mm));
+    if h.turn_skin_mm.is_empty() {
+        row(ui, "趋肤深度 δ", &format!("{:.4} mm", h.skin_mm));
+    } else {
+        row(
+            ui,
+            "逐匝 δ",
+            &format!("{:.3} – {:.3} mm", h.skin_mm, feedback::max_skin(h)),
+        );
+    }
     row(ui, "交流电阻", &format!("{:.3} mΩ", h.rac_mohm));
     row(ui, "直流电阻", &format!("{:.3} mΩ", h.rdc_mohm));
     row(
@@ -864,7 +1837,11 @@ fn summary(ui: &mut Ui, o: &Output, selected: &mut usize) {
     row(ui, "功率平衡误差", &format!("{:.2e}", h.balance_error));
     note(
         ui,
-        "电阻、漏感折算到原边。均方覆盖率只衡量电流，未计谐波仍可能贡献铜损。",
+        if o.coupled.is_some() {
+            "仅含所选奇次谐波。改变最高阶次复核电流、损耗与移相角。"
+        } else {
+            "电阻、漏感折算到原边。均方覆盖率只衡量电流，未计谐波仍可能贡献铜损。"
+        },
         MUTED,
     );
 }

@@ -35,6 +35,63 @@ fn scenario() -> VecDeque<Step> {
         Capture("core-en"),
         Click("3D Model"),
         Command(Key::Num1),
+        Click("AC Loss"),
+        Click("Impedance feedback"),
+        Press(Key::F5),
+        Capture("coupled-en"),
+        Click("Thermal feedback"),
+        Press(Key::F5),
+        Capture("thermal-en"),
+        Click("中文"),
+        Capture("thermal-zh"),
+        Click("耦合工作点"),
+        Capture("thermal-dab"),
+        Click("损耗密度"),
+        Capture("thermal-field"),
+        Click("热平衡"),
+        Step::Compact,
+        Capture("thermal-compact-zh"),
+        Click("EN"),
+        Capture("thermal-compact-en"),
+        Step::Wide,
+        Click("Thermal feedback"),
+        Press(Key::F5),
+        Capture("thermal-off"),
+        Click("Power sweep"),
+        Capture("foil-sweep-en"),
+        Click("中文"),
+        Capture("foil-sweep-zh"),
+        Step::Compact,
+        Capture("foil-sweep-compact-zh"),
+        Click("EN"),
+        Capture("foil-sweep-compact-en"),
+        Step::Wide,
+        Click("‹   AC Loss"),
+        Capture("foil-reopened"),
+        Click("Power sweep"),
+        Click("75"),
+        Click("Apply to AC Loss"),
+        Capture("foil-applied"),
+        Command(Key::Z),
+        Press(Key::F5),
+        Capture("foil-restored"),
+        Command(Key::Z),
+        Click("中文"),
+        Capture("coupled-zh"),
+        Click("损耗密度"),
+        Capture("coupled-field"),
+        Click("耦合工作点"),
+        Step::Compact,
+        Capture("coupled-compact-zh"),
+        Click("EN"),
+        Capture("coupled-compact-en"),
+        Step::Wide,
+        Click("7"),
+        Press(Key::F5),
+        Capture("coupled-h7"),
+        Command(Key::Z),
+        Click("Impedance feedback"),
+        Command(Key::Num1),
         Click("中文"),
         Click("新建工程"),
         Type("隔离电源验证"),
@@ -296,6 +353,176 @@ fn scenario() -> VecDeque<Step> {
     steps
 }
 
+fn local_loss_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command};
+    [
+        Command(Key::O),
+        Click("Local loss.wlproj"),
+        Click("Open"),
+        Capture("local-loss-en"),
+        Click("Flux density"),
+        Capture("local-flux-en"),
+        Click("中文"),
+        Capture("local-flux-zh"),
+        Click("比损耗"),
+        Capture("local-loss-zh"),
+        Click("局部铁损 CSV"),
+        Click("局部铁损 CSV"),
+        Click("热响应"),
+        Capture("local-time-zh"),
+        Click("瞬态 CSV"),
+        Click("瞬态 CSV"),
+        Click("温度场"),
+        Capture("local-heat-zh"),
+        Click("回放热场"),
+        Click("暂停回放"),
+        Click("局部铁损"),
+        Capture("local-early-zh"),
+        Step::Compact,
+        Capture("local-compact-zh"),
+        Click("EN"),
+        Capture("local-compact-en"),
+        Step::Wide,
+        Click("Use local flux density"),
+        Capture("local-stale"),
+        Command(Key::Z),
+        Capture("local-restored"),
+    ]
+    .into()
+}
+
+fn assembly_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command};
+    [
+        Command(Key::O),
+        Click("Assembly.wlproj"),
+        Click("Open"),
+        Capture("assembly-en"),
+        Click("Materials"),
+        Capture("materials-en"),
+        Click("中文"),
+        Capture("materials-zh"),
+        Click("材料 CSV"),
+        Click("材料 CSV"),
+        Click("热响应"),
+        Capture("assembly-zh"),
+        Click("瞬态 CSV"),
+        Click("瞬态 CSV"),
+        Click("逐匝时序 CSV"),
+        Click("逐匝时序 CSV"),
+        Click("温度场"),
+        Capture("frame-heat-zh"),
+        Click("回放热场"),
+        Click("暂停回放"),
+        Capture("frame-replay-zh"),
+        Click("热响应"),
+        Step::Compact,
+        Capture("assembly-compact-zh"),
+        Click("EN"),
+        Click("Materials"),
+        Capture("materials-compact-en"),
+        Step::Wide,
+        Click("Core & insulation"),
+        Capture("assembly-stale"),
+        Command(Key::Z),
+        Capture("assembly-restored"),
+    ]
+    .into()
+}
+
+fn transient_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command};
+    [
+        Command(Key::O),
+        Click("Transient.wlproj"),
+        Click("Open"),
+        Capture("transient-en"),
+        Click("中文"),
+        Capture("transient-zh"),
+        Click("瞬态 CSV"),
+        Click("瞬态 CSV"),
+        Click("逐匝时序 CSV"),
+        Click("逐匝时序 CSV"),
+        Click("温度场"),
+        Capture("transient-final-zh"),
+        Click("回放热场"),
+        Click("暂停回放"),
+        Capture("transient-replay-zh"),
+        Click("热响应"),
+        Step::Compact,
+        Capture("transient-compact-zh"),
+        Click("EN"),
+        Capture("transient-compact-en"),
+        Step::Wide,
+        Click("Transient heat"),
+        Capture("transient-stale"),
+        Command(Key::Z),
+        Capture("transient-restored"),
+    ]
+    .into()
+}
+
+fn turn_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command};
+    [
+        Command(Key::O),
+        Click("Turn-feedback.wlproj"),
+        Click("Open"),
+        Capture("turn-en"),
+        Click("Convergence"),
+        Capture("turn-convergence-en"),
+        Click("中文"),
+        Capture("turn-convergence-zh"),
+        Click("温度场"),
+        Capture("turn-zh"),
+        Click("逐匝温度 CSV"),
+        Click("逐匝温度 CSV"),
+        Click("逐匝收敛"),
+        Click("逐匝迭代 CSV"),
+        Click("逐匝迭代 CSV"),
+        Step::Compact,
+        Capture("turn-compact-zh"),
+        Click("EN"),
+        Capture("turn-compact-en"),
+        Step::Wide,
+        Click("Turn feedback"),
+        Capture("turn-stale"),
+        Command(Key::Z),
+        Capture("turn-restored"),
+    ]
+    .into()
+}
+
+fn heat_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command};
+    [
+        Command(Key::O),
+        Click("DAB-heat.wlproj"),
+        Click("Open"),
+        Capture("heat-en"),
+        Click("中文"),
+        Capture("heat-zh"),
+        Click("逐匝温度 CSV"),
+        Click("逐匝温度 CSV"),
+        Click("热平衡"),
+        Capture("heat-network"),
+        Click("温度场"),
+        Click("网格"),
+        Capture("heat-mesh"),
+        Click("网格"),
+        Step::Compact,
+        Capture("heat-compact-zh"),
+        Click("EN"),
+        Capture("heat-compact-en"),
+        Step::Wide,
+        Click("2D heat transfer"),
+        Capture("heat-stale"),
+        Command(Key::Z),
+        Capture("heat-restored"),
+    ]
+    .into()
+}
+
 fn matched_scenario() -> VecDeque<Step> {
     use Step::{Capture, Click, Command};
     [
@@ -411,6 +638,453 @@ impl Walkthrough {
             .unwrap()
         };
         match name {
+            "local-stale" => {
+                assert!(s.dirty() && s.doc.heat.unwrap().assembly.is_some_and(|a| !a.local_loss));
+                for action in [
+                    AcResults,
+                    LocalLossCsv,
+                    MaterialsCsv,
+                    TransientCsv,
+                    TimeTurnsCsv,
+                ] {
+                    assert!(s.ac_export(action).is_err());
+                }
+                let input: serde_json::Value =
+                    serde_json::from_slice(&s.ac_export(AcInput).unwrap()).unwrap();
+                assert!(input["core"].get("geometry").is_none());
+            }
+            "local-loss-en" | "local-flux-en" | "local-loss-zh" | "local-flux-zh"
+            | "local-time-zh" | "local-heat-zh" | "local-compact-zh" | "local-compact-en"
+            | "local-early-zh" | "local-restored" => {
+                assert_eq!(crate::i18n::english(), !name.ends_with("-zh"));
+                assert!(s.workspace() == AcLoss && !s.dirty());
+                assert_eq!(
+                    s.ac.showing_local_loss(),
+                    !matches!(name, "local-heat-zh" | "local-time-zh")
+                );
+                assert_eq!(s.ac.time_view().0, name == "local-time-zh");
+                assert_eq!(s.ac.showing_temperature(), name == "local-heat-zh");
+                let o = s.ac.current(&s.doc).unwrap();
+                assert_eq!(o.schema, "wl.ac-foil-results.v6");
+                let a = o.heat.as_ref().unwrap().assembly.as_ref().unwrap();
+                let local = a.local.as_ref().unwrap();
+                assert!(local.min_mt >= 15. && local.max_mt <= 60. && a.core_w == local.total_w);
+                assert!(o
+                    .transient
+                    .as_ref()
+                    .unwrap()
+                    .steps
+                    .iter()
+                    .all(|s| s.core_w == Some(a.core_w)));
+                if name == "local-early-zh" {
+                    assert!(s.ac.time_view().1.is_some_and(|i| i < 11));
+                }
+                if name == "local-loss-en" {
+                    fs::write(
+                        self.folder.join("local-input.json"),
+                        s.ac_export(AcInput).unwrap(),
+                    )
+                    .unwrap();
+                    fs::write(
+                        self.folder.join("local-results.json"),
+                        s.ac_export(AcResults).unwrap(),
+                    )
+                    .unwrap();
+                }
+                if matches!(name, "local-heat-zh" | "local-restored") {
+                    for (action, file) in [
+                        (LocalLossCsv, "local-loss.csv"),
+                        (TransientCsv, "transient.csv"),
+                    ] {
+                        assert_eq!(
+                            s.ac_export(action).unwrap(),
+                            fs::read(self.folder.join(file)).unwrap()
+                        );
+                    }
+                }
+            }
+            "assembly-stale" => {
+                assert!(
+                    s.dirty()
+                        && s.doc.heat.is_some_and(|h| h.feedback
+                            && h.transient.is_some()
+                            && h.assembly.is_none())
+                );
+                for action in [AcResults, MaterialsCsv, TransientCsv, TimeTurnsCsv] {
+                    assert!(s.ac_export(action).is_err());
+                }
+            }
+            "assembly-en"
+            | "assembly-zh"
+            | "materials-en"
+            | "materials-zh"
+            | "frame-heat-zh"
+            | "frame-replay-zh"
+            | "assembly-compact-zh"
+            | "materials-compact-en"
+            | "assembly-restored" => {
+                assert_eq!(crate::i18n::english(), !name.ends_with("-zh"));
+                assert!(s.workspace() == AcLoss && !s.dirty());
+                let (chart, selected, _) = s.ac.time_view();
+                if name != "assembly-restored" {
+                    assert_eq!(s.ac.showing_materials(), name.starts_with("materials"));
+                    assert_eq!(s.ac.showing_temperature(), name.starts_with("frame-"));
+                    assert_eq!(chart, name.starts_with("assembly-"));
+                }
+                let o = s.ac.current(&s.doc).unwrap();
+                assert_eq!(o.schema, "wl.ac-foil-results.v5");
+                let trace = o.transient.as_ref().unwrap();
+                assert_eq!(trace.steps.len(), 12);
+                let a = o.heat.as_ref().unwrap().assembly.as_ref().unwrap();
+                assert!(
+                    trace
+                        .steps
+                        .iter()
+                        .all(|step| step.core_w == Some(a.core_w)
+                            && step.window_to_core_w().is_some())
+                );
+                assert_eq!(
+                    trace.steps.last().unwrap().core.unwrap().peak_c,
+                    a.core.peak_c
+                );
+                if name == "assembly-en" {
+                    assert!(selected.is_none());
+                    fs::write(
+                        self.folder.join("assembly-input.json"),
+                        s.ac_export(AcInput).unwrap(),
+                    )
+                    .unwrap();
+                    fs::write(
+                        self.folder.join("assembly-results.json"),
+                        s.ac_export(AcResults).unwrap(),
+                    )
+                    .unwrap();
+                } else if name == "frame-replay-zh" {
+                    assert!(selected.is_some_and(|i| i < 11));
+                }
+                if name.starts_with("frame-") || name == "assembly-restored" {
+                    for (action, file) in [
+                        (MaterialsCsv, "materials.csv"),
+                        (TransientCsv, "transient.csv"),
+                        (TimeTurnsCsv, "turn-transient.csv"),
+                    ] {
+                        assert_eq!(
+                            s.ac_export(action).unwrap(),
+                            fs::read(self.folder.join(file)).unwrap()
+                        );
+                    }
+                }
+            }
+            "transient-live" => {
+                assert!(s.workspace() == AcLoss);
+            }
+            "transient-stale" => {
+                assert!(
+                    s.dirty()
+                        && s.doc
+                            .heat
+                            .is_some_and(|h| h.feedback && h.transient.is_none())
+                );
+                for action in [AcCsv, AcResults, TransientCsv, TimeTurnsCsv] {
+                    assert!(s.ac_export(action).is_err());
+                }
+            }
+            "transient-en"
+            | "transient-zh"
+            | "transient-final-zh"
+            | "transient-replay-zh"
+            | "transient-compact-zh"
+            | "transient-compact-en"
+            | "transient-restored" => {
+                assert_eq!(crate::i18n::english(), !name.ends_with("-zh"));
+                assert!(s.workspace() == AcLoss && !s.dirty());
+                let (chart, selected, _) = s.ac.time_view();
+                let is_map = matches!(name, "transient-final-zh" | "transient-replay-zh");
+                assert_eq!(chart, !is_map);
+                assert_eq!(s.ac.showing_temperature(), is_map);
+                let out = s.ac.current(&s.doc).unwrap();
+                let trace = out.transient.as_ref().unwrap();
+                assert_eq!(trace.steps.len(), 12);
+                assert_eq!(out.schema, "wl.ac-foil-results.v4");
+                let last = trace.steps.last().unwrap();
+                assert_eq!(last.temperature_c, out.heat.as_ref().unwrap().temperature_c);
+                assert!(s.ac_export(HeatCsv).is_err() && s.ac_export(FeedbackCsv).is_err());
+                let csv = s.ac_export(TransientCsv).unwrap();
+                let turns = s.ac_export(TimeTurnsCsv).unwrap();
+                if name == "transient-en" {
+                    assert!(selected.is_none());
+                    let loss = String::from_utf8(s.ac_export(AcCsv).unwrap()).unwrap();
+                    assert!(
+                        loss.lines()
+                            .skip(1)
+                            .all(|r| r.starts_with("wl.ac-loss.v6,simulation,")
+                                && r.ends_with(",120"))
+                    );
+                    fs::write(
+                        self.folder.join("transient-input.json"),
+                        s.ac_export(AcInput).unwrap(),
+                    )
+                    .unwrap();
+                    fs::write(
+                        self.folder.join("transient-trace.json"),
+                        serde_json::to_vec(trace).unwrap(),
+                    )
+                    .unwrap();
+                } else if name != "transient-zh" {
+                    assert_eq!(csv, fs::read(self.folder.join("transient.csv")).unwrap());
+                    assert_eq!(
+                        turns,
+                        fs::read(self.folder.join("turn-transient.csv")).unwrap()
+                    );
+                    if name == "transient-replay-zh" {
+                        assert!(selected.is_some_and(|i| i < 11));
+                    }
+                }
+            }
+            "turn-en"
+            | "turn-zh"
+            | "turn-convergence-en"
+            | "turn-convergence-zh"
+            | "turn-compact-zh"
+            | "turn-compact-en"
+            | "turn-restored" => {
+                assert_eq!(crate::i18n::english(), !name.ends_with("-zh"));
+                assert!(s.workspace() == AcLoss && !s.dirty());
+                assert!(s.doc.heat.is_some_and(|h| h.feedback));
+                assert!(s.doc.thermal.is_none() && s.doc.ac.dab && s.doc.ac.coupled);
+                let temperature = matches!(name, "turn-en" | "turn-zh");
+                assert_eq!(s.ac.showing_temperature(), temperature);
+                assert_eq!(s.ac.showing_feedback(), !temperature);
+                let out = s.ac.current(&s.doc).unwrap();
+                let heat = out.heat.as_ref().unwrap();
+                let report = out.feedback.as_ref().unwrap();
+                let last = report.steps.last().unwrap();
+                assert_eq!(out.schema, "wl.ac-foil-results.v3");
+                assert!(out.conductivity_s_m.is_none() && out.coupled.is_some());
+                assert_eq!(heat.turn_mean_c.len(), 30);
+                assert_eq!(report.turn_temperature_c, last.turn_temperature_c);
+                assert_eq!(heat.turn_mean_c, last.turn_mean_c);
+                assert_eq!(heat.turn_loss_w, last.turn_loss_w);
+                assert!(report.steps.len() > 1 && last.residual_k <= report.tolerance_k);
+                assert!(last.field_change_k <= report.tolerance_k);
+                let harmonics = String::from_utf8(s.ac_export(AcCsv).unwrap()).unwrap();
+                let mut rows = harmonics.lines();
+                let header = rows.next().unwrap();
+                assert!(header.ends_with(",max_skin_mm,iterations"));
+                for h in &out.harmonics {
+                    let row = rows.next().unwrap();
+                    assert!(row.starts_with("wl.ac-loss.v4,simulation,"));
+                    assert_eq!(row.split(',').count(), header.split(',').count());
+                    let mut tail = row.rsplit(',');
+                    assert_eq!(
+                        tail.next().unwrap().parse::<usize>().unwrap(),
+                        report.steps.len()
+                    );
+                    let max_skin = h.turn_skin_mm.iter().copied().fold(0.0, f64::max);
+                    assert_eq!(tail.next().unwrap().parse::<f64>().unwrap(), max_skin);
+                }
+                assert!(rows.next().is_none());
+                let temperatures = s.ac_export(HeatCsv).unwrap();
+                let iterations = s.ac_export(FeedbackCsv).unwrap();
+                let input = self.folder.join("turn-input.json");
+                let trace = self.folder.join("turn-report.json");
+                if name == "turn-en" {
+                    fs::write(input, s.ac_export(AcInput).unwrap()).unwrap();
+                    fs::write(trace, serde_json::to_vec(report).unwrap()).unwrap();
+                    for (bytes, schema, count) in [
+                        (&temperatures, "wl.turn-temperatures.v2", 30),
+                        (&iterations, "wl.turn-feedback.v1", 30 * report.steps.len()),
+                    ] {
+                        let mut rows = std::str::from_utf8(bytes).unwrap().lines().skip(1);
+                        assert_eq!(rows.clone().count(), count);
+                        assert!(rows.all(|row| row.starts_with(schema)));
+                    }
+                } else if matches!(
+                    name,
+                    "turn-compact-zh" | "turn-compact-en" | "turn-restored"
+                ) {
+                    assert_eq!(s.ac_export(AcInput).unwrap(), fs::read(input).unwrap());
+                    assert_eq!(
+                        serde_json::to_vec(report).unwrap(),
+                        fs::read(trace).unwrap()
+                    );
+                    assert_eq!(
+                        temperatures,
+                        fs::read(self.folder.join("turn-temperatures.csv")).unwrap()
+                    );
+                    assert_eq!(
+                        iterations,
+                        fs::read(self.folder.join("turn-feedback.csv")).unwrap()
+                    );
+                }
+            }
+            "turn-live" => {
+                assert!(s.workspace() == AcLoss && s.doc.heat.is_some_and(|h| h.feedback));
+            }
+            "turn-stale" => {
+                assert!(s.dirty() && s.doc.heat.is_some_and(|h| !h.feedback));
+                assert!(s.ac.current(&s.doc).is_none());
+                for action in [HeatCsv, FeedbackCsv, AcCsv, AcResults] {
+                    assert!(s.ac_export(action).is_err());
+                }
+            }
+            "heat-en" | "heat-zh" | "heat-network" | "heat-mesh" | "heat-compact-en"
+            | "heat-compact-zh" | "heat-restored" => {
+                assert!(s.workspace() == AcLoss && s.doc.heat.is_some());
+                assert_eq!(s.ac.showing_temperature(), name != "heat-network");
+                assert_eq!(s.ac.showing_heat(), name == "heat-network");
+                let table = s.ac_export(HeatCsv).unwrap();
+                if name == "heat-en" {
+                    let bytes = s.ac_export(AcInput).unwrap();
+                    fs::write(self.folder.join("heat-input.json"), bytes).unwrap();
+                    let out = s.ac.current(&s.doc).unwrap();
+                    let field = out.heat.as_ref().unwrap();
+                    assert!((field.source_w - out.loss_w).abs() < 1e-5);
+                    assert_eq!(field.turn_mean_c.len(), 30);
+                    assert!(field.peak_c >= field.copper_mean_c);
+                    fs::write(
+                        self.folder.join("heat-field.json"),
+                        serde_json::to_vec(field).unwrap(),
+                    )
+                    .unwrap();
+                } else if name != "heat-zh" {
+                    assert_eq!(
+                        table,
+                        fs::read(self.folder.join("turn-temperatures.csv")).unwrap()
+                    );
+                }
+            }
+            "heat-stale" => {
+                assert!(s.doc.heat.is_none() && s.ac_export(HeatCsv).is_err());
+                assert!(s.ac_export(AcResults).is_err());
+            }
+            "thermal-en" | "thermal-zh" | "thermal-compact-en" | "thermal-compact-zh"
+            | "thermal-field" | "thermal-dab" => {
+                assert_eq!(crate::i18n::english(), name.ends_with("-en"));
+                assert!(s.workspace() == AcLoss && s.doc.thermal.is_some() && s.doc.ac.coupled);
+                assert_eq!(s.ac.showing_point(), name == "thermal-dab");
+                assert_eq!(
+                    s.ac.showing_heat(),
+                    !matches!(name, "thermal-field" | "thermal-dab")
+                );
+                let steps = s.ac_export(ThermalCsv).unwrap();
+                let loss = s.ac_export(AcCsv).unwrap();
+                let path = self.folder.join("thermal-steps.csv");
+                let field = self.folder.join("thermal-loss.csv");
+                if name == "thermal-en" {
+                    let project = serde_json::to_vec_pretty(&s.doc).unwrap();
+                    assert_eq!(Project::parse(&project).unwrap().0, s.doc);
+                    fs::write(self.folder.join("thermal-project.json"), project).unwrap();
+                    fs::write(
+                        self.folder.join("thermal-input.json"),
+                        s.ac_export(AcInput).unwrap(),
+                    )
+                    .unwrap();
+                    fs::write(path, steps).unwrap();
+                    fs::write(field, loss).unwrap();
+                    let output: serde_json::Value =
+                        serde_json::from_slice(&s.ac_export(AcResults).unwrap()).unwrap();
+                    assert_eq!(output["schema"], "wl.electrothermal-results.v1");
+                    assert_eq!(output["ac"]["schema"], "wl.ac-foil-results.v2");
+                    assert_eq!(output["winding_w"], output["ac"]["loss_w"]);
+                    assert!(output["balance_w"].as_f64().unwrap().abs() < 0.002);
+                } else {
+                    assert_eq!(fs::read(path).unwrap(), steps);
+                    assert_eq!(fs::read(field).unwrap(), loss);
+                }
+            }
+            "thermal-off" => {
+                assert!(s.doc.thermal.is_none() && s.ac_export(ThermalCsv).is_err());
+                assert_eq!(
+                    fs::read(self.folder.join("coupled-loss.csv")).unwrap(),
+                    s.ac_export(AcCsv).unwrap()
+                );
+            }
+            "foil-sweep-en"
+            | "foil-sweep-zh"
+            | "foil-sweep-compact-zh"
+            | "foil-sweep-compact-en" => {
+                assert_eq!(crate::i18n::english(), name.ends_with("-en"));
+                assert!(s.doc.operating_view);
+                let data = s.operating_export(OperatingCsv).unwrap();
+                let file = self.folder.join("foil-sweep.csv");
+                assert_eq!(std::str::from_utf8(&data).unwrap().lines().count(), 271);
+                if name == "foil-sweep-en" {
+                    fs::write(
+                        self.folder.join("foil-sweep.json"),
+                        s.operating_export(OperatingJson).unwrap(),
+                    )
+                    .unwrap();
+                    fs::write(file, data).unwrap();
+                } else {
+                    assert_eq!(fs::read(file).unwrap(), data);
+                }
+            }
+            "foil-applied" => {
+                assert!(s.workspace() == AcLoss && !s.doc.operating_view);
+                assert_eq!(s.doc.design.kw, 75.);
+                let single: serde_json::Value =
+                    serde_json::from_slice(&s.ac_export(AcResults).unwrap()).unwrap();
+                let csv = fs::read_to_string(self.folder.join("foil-sweep.csv")).unwrap();
+                let mut lines = csv.lines();
+                let position = lines
+                    .next()
+                    .unwrap()
+                    .split(',')
+                    .position(|k| k == "foil_copper_w")
+                    .unwrap();
+                let row = lines
+                    .find(|line| {
+                        line.starts_with("wl.dab-sweep-results.v2,simulation,POWER,800,320,50,75,")
+                    })
+                    .unwrap();
+                let loss = row
+                    .split(',')
+                    .nth(position)
+                    .unwrap()
+                    .parse::<f64>()
+                    .unwrap();
+                assert!((single["loss_w"].as_f64().unwrap() - loss).abs() < 1e-7);
+            }
+            "foil-reopened" | "foil-restored" => {
+                assert!(s.workspace() == AcLoss && !s.doc.operating_view);
+                assert_eq!(
+                    fs::read(self.folder.join("coupled-loss.csv")).unwrap(),
+                    s.ac_export(AcCsv).unwrap()
+                );
+            }
+            "coupled-h7" => {
+                let output: serde_json::Value =
+                    serde_json::from_slice(&s.ac_export(AcResults).unwrap()).unwrap();
+                assert_eq!(s.doc.ac.max_order, 7);
+                assert_eq!(output["excitation_status"], "BAND_LIMITED");
+                assert!(s
+                    .ac_export(AcCsv)
+                    .unwrap()
+                    .ends_with(b",BAND_LIMITED,true\n"));
+            }
+            "coupled-en" | "coupled-zh" | "coupled-field" | "coupled-compact-zh"
+            | "coupled-compact-en" => {
+                assert_eq!(crate::i18n::english(), name.ends_with("-en"));
+                assert!(s.workspace() == AcLoss && s.doc.ac.coupled && s.dirty());
+                assert_eq!(s.ac.showing_point(), name != "coupled-field");
+                let loss = s.ac_export(AcCsv).unwrap();
+                assert!(loss.ends_with(b",BAND_PEAK_LIMIT,true\n"));
+                let path = self.folder.join("coupled-loss.csv");
+                if name == "coupled-en" {
+                    let project = serde_json::to_vec_pretty(&s.doc).unwrap();
+                    assert_eq!(Project::parse(&project).unwrap().0.ac, s.doc.ac);
+                    fs::write(self.folder.join("coupled-project.json"), project).unwrap();
+                    fs::write(
+                        self.folder.join("coupled-input.json"),
+                        s.ac_export(AcInput).unwrap(),
+                    )
+                    .unwrap();
+                    fs::write(path, loss).unwrap();
+                } else {
+                    assert_eq!(fs::read(path).unwrap(), loss);
+                }
+            }
             "overview-zh" | "overview-en" | "magnetics-zh" | "magnetics-en" => {
                 assert_eq!(crate::i18n::english(), name.ends_with("-en"));
                 assert_eq!(
@@ -787,6 +1461,28 @@ impl eframe::App for Walkthrough {
             }
             return;
         }
+        // Take one live frame when available without slowing a fast solver
+        // down to force a particular timing or iteration count.
+        if matches!(self.steps.front(), Some(Step::Capture("transient-en")))
+            && self.studio.ac.time_view().2 >= 4
+            && !self.folder.join("transient-live.png").exists()
+        {
+            assert!(self.studio.ac_export(TransientCsv).is_err());
+            assert!(self.studio.ac_export(AcResults).is_err());
+            self.pending = Some("transient-live");
+            ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+            return;
+        }
+        if matches!(self.steps.front(), Some(Step::Capture("turn-en")))
+            && self.studio.ac.trial_count() >= 2
+            && !self.folder.join("turn-live.png").exists()
+        {
+            assert!(self.studio.ac_export(FeedbackCsv).is_err());
+            assert!(self.studio.ac_export(AcResults).is_err());
+            self.pending = Some("turn-live");
+            ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+            return;
+        }
         if !self.events.is_empty()
             || self.studio.worker.is_some()
             || self.studio.circuit.running()
@@ -849,10 +1545,32 @@ pub fn run(folder: PathBuf, matched: Option<PathBuf>) -> eframe::Result {
     }
     fs::create_dir(&folder).expect("choose a new output folder");
     let steps = if let Some(path) = matched {
-        let (sample, _) = Project::read(&path).expect("valid 108-point comparison project");
-        assert!(sample.operating_view);
-        fs::copy(path, folder.join("交错绕组.wlproj")).unwrap();
-        matched_scenario()
+        let (sample, _) = Project::read(&path).expect("valid walkthrough project");
+        if sample.ac_mode
+            && sample
+                .heat
+                .and_then(|h| h.assembly)
+                .is_some_and(|a| a.local_loss)
+        {
+            fs::copy(path, folder.join("Local loss.wlproj")).unwrap();
+            local_loss_scenario()
+        } else if sample.ac_mode && sample.heat.is_some_and(|h| h.assembly.is_some()) {
+            fs::copy(path, folder.join("Assembly.wlproj")).unwrap();
+            assembly_scenario()
+        } else if sample.ac_mode && sample.heat.is_some_and(|h| h.transient.is_some()) {
+            fs::copy(path, folder.join("Transient.wlproj")).unwrap();
+            transient_scenario()
+        } else if sample.ac_mode && sample.heat.is_some_and(|h| h.feedback) {
+            fs::copy(path, folder.join("Turn-feedback.wlproj")).unwrap();
+            turn_scenario()
+        } else if sample.ac_mode && sample.heat.is_some() {
+            fs::copy(path, folder.join("DAB-heat.wlproj")).unwrap();
+            heat_scenario()
+        } else {
+            assert!(sample.operating_view);
+            fs::copy(path, folder.join("交错绕组.wlproj")).unwrap();
+            matched_scenario()
+        }
     } else {
         scenario()
     };

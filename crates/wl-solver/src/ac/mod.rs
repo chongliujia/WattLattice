@@ -10,6 +10,8 @@ use std::f64::consts::TAU;
 use wl_physics::{Window, MU_0};
 use wl_types::{positive, Error, Result};
 
+const MAX_TURNS: usize = 128;
+
 #[derive(Debug)]
 pub struct Cell {
     pub foil: Option<usize>,
@@ -25,6 +27,7 @@ pub struct Cell {
 
 #[derive(Debug)]
 pub struct Field {
+    /// Reference skin depth used for meshing, common to all turns.
     pub delta_m: f64,
     pub x_m: Vec<f64>,
     pub y_m: Vec<f64>,
@@ -128,21 +131,44 @@ pub fn solve(
     frequency_hz: f64,
     conductivity_s_m: f64,
     resolution: usize,
+    active: impl FnMut() -> bool,
+) -> Result<Field> {
+    let uniform = [conductivity_s_m; MAX_TURNS];
+    let turns = uniform.get(..w.blocks.len()).ok_or(Error::MeshTooLarge)?;
+    solve_turns(w, frequency_hz, turns, conductivity_s_m, resolution, active)
+}
+
+/// Solve with one conductivity per block in window order. Using an upper
+/// bound for the mesh conductivity resolves the shortest skin depth and
+/// keeps the mesh fixed across successive temperature iterates.
+pub fn solve_turns(
+    w: &Window,
+    frequency_hz: f64,
+    turn_conductivity_s_m: &[f64],
+    mesh_conductivity_s_m: f64,
+    resolution: usize,
     mut active: impl FnMut() -> bool,
 ) -> Result<Field> {
-    if w.blocks.len() > 128 {
+    if w.blocks.len() > MAX_TURNS {
         return Err(Error::MeshTooLarge);
     }
     w.validate()?;
     positive(frequency_hz, "AC frequency")?;
-    positive(conductivity_s_m, "conductivity")?;
+    positive(mesh_conductivity_s_m, "conductivity")?;
+    if turn_conductivity_s_m.len() != w.blocks.len() {
+        return Err(Error::Invalid("one conductivity per turn required"));
+    }
+    for &sigma in turn_conductivity_s_m {
+        positive(sigma, "turn conductivity")?;
+        if sigma > mesh_conductivity_s_m {
+            return Err(Error::Invalid("turn conductivity exceeds mesh reference"));
+        }
+    }
     if !(1..=16).contains(&resolution) {
         return Err(Error::Invalid("AC resolution"));
     }
     let omega = TAU * frequency_hz;
-    let sigma = conductivity_s_m;
-    let kappa = omega * sigma * MU_0;
-    let delta = (2. / kappa).sqrt();
+    let delta = (2. / (omega * mesh_conductivity_s_m * MU_0)).sqrt();
     positive(delta, "skin depth")?;
     if !active() {
         return Err(Error::Cancelled);
@@ -156,6 +182,7 @@ pub fn solve(
     let mut rhs = vec![C::ZERO; nodes + n];
     let mut dc = 0.;
     for (t, turn) in w.blocks.iter().enumerate() {
+        let sigma = turn_conductivity_s_m[t];
         rhs[nodes + t] = C::from(MU_0 * turn.ampere_turns);
         dc += turn.ampere_turns.powi(2) / (sigma * turn.width_m * turn.height_m);
     }
@@ -171,15 +198,12 @@ pub fn solve(
                 u > b.x_m && u < b.x_m + b.width_m && v > b.y_m && v < b.y_m + b.height_m
             });
             region.push(foil);
+            let kappa = foil.map_or(0., |t| omega * turn_conductivity_s_m[t] * MU_0);
             let ids = element(x, y, ny);
             for i in 0..4 {
                 for j in i..4 {
                     let (s, m) = coefficients(i, j, dx, dy);
-                    k.add(
-                        ids[i],
-                        ids[j],
-                        C::new(s, if foil.is_some() { kappa * m } else { 0. }),
-                    );
+                    k.add(ids[i], ids[j], C::new(s, kappa * m));
                 }
             }
             // Unknown q_t = -grad_z(V_t)/(jω) has the same units as A_z.
@@ -221,6 +245,7 @@ pub fn solve(
             };
             if let Some(t) = foil {
                 let turn = w.blocks[t];
+                let sigma = turn_conductivity_s_m[t];
                 let uniform = turn.ampere_turns / (turn.width_m * turn.height_m);
                 let j = a.map(|v| C::new(0., omega * sigma) * (rhs[nodes + t] - v));
                 let avg = j.iter().sum::<C>() * 0.25;
@@ -280,4 +305,121 @@ pub fn solve(
         balance_error,
         current_error,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wl_physics::Block;
+
+    const SIGMA: [f64; 2] = [58e6, 38e6];
+    const REFERENCE: f64 = 60e6;
+
+    fn pair() -> Window {
+        // Full-height foils with a 0.15 mm gap give one-sided 1D diffusion.
+        let block = Block {
+            x_m: 0.,
+            y_m: 0.,
+            width_m: 0.45e-3,
+            height_m: 2e-3,
+            ampere_turns: 17.,
+        };
+        Window {
+            width_m: 0.9e-3,
+            height_m: block.height_m,
+            blocks: vec![
+                block,
+                Block {
+                    x_m: 0.6e-3,
+                    width_m: 0.3e-3,
+                    ampere_turns: -17.,
+                    ..block
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn uniform_profile_preserves_scalar_results_and_fixed_grid() {
+        let window = pair();
+        let uniform = solve(&window, 50e3, REFERENCE, 3, || true).unwrap();
+        let run = |s: &[f64]| solve_turns(&window, 50e3, s, REFERENCE, 3, || true).unwrap();
+        let equal = run(&[REFERENCE; 2]);
+        assert_eq!(uniform.turn_loss_w_m, equal.turn_loss_w_m);
+        assert_eq!(uniform.dc_w_m, equal.dc_w_m);
+        assert_eq!(uniform.reactive_var_m, equal.reactive_var_m);
+        let mixed = run(&SIGMA);
+        assert_eq!(uniform.delta_m, mixed.delta_m);
+        assert_eq!(uniform.x_m, mixed.x_m);
+        assert_eq!(uniform.y_m, mixed.y_m);
+        assert_ne!(uniform.turn_loss_w_m, mixed.turn_loss_w_m);
+    }
+
+    #[test]
+    fn mixed_foils_match_absolute_dc_loss_and_complex_diffusion_power() {
+        let w = pair();
+        for hz in [10., 100e3] {
+            let field = solve_turns(&w, hz, &SIGMA, REFERENCE, 6, || true).unwrap();
+            let omega_mu = TAU * hz * MU_0;
+            let gap = w.blocks[1].x_m - w.blocks[0].width_m;
+            let mut dc_sum = 0.;
+            let mut reactive = omega_mu * w.blocks[0].ampere_turns.powi(2) * gap / w.height_m;
+            for (t, b) in w.blocks.iter().enumerate() {
+                let dc = b.ampere_turns.powi(2) / (SIGMA[t] * b.width_m * b.height_m);
+                dc_sum += dc;
+                // One-sided diffusion gives complex power per metre equal
+                // to I²Rdc z coth(z) for each foil's own z = (1+j)t/δ.
+                let u = b.width_m * (0.5 * omega_mu * SIGMA[t]).sqrt();
+                let z = C::new(u, u);
+                let power = dc * z / z.tanh();
+                reactive += power.im;
+                let loss = field.turn_loss_w_m[t];
+                assert!((loss / power.re - 1.).abs() < 0.01);
+                if hz == 10. {
+                    assert!((loss / dc - 1.).abs() < 1e-7);
+                }
+            }
+            assert!((field.dc_w_m / dc_sum - 1.).abs() < 1e-12);
+            assert!((field.reactive_var_m / reactive - 1.).abs() < 0.01);
+            assert!(field.current_error < 1e-7 && field.balance_error < 1e-7);
+        }
+    }
+
+    #[test]
+    fn conductivity_indices_follow_blocks_even_when_spatial_order_changes() {
+        let mut w = pair();
+        let forward = solve_turns(&w, 100e3, &SIGMA, REFERENCE, 3, || true).unwrap();
+        w.blocks.reverse();
+        let reversed = [SIGMA[1], SIGMA[0]];
+        let backward = solve_turns(&w, 100e3, &reversed, REFERENCE, 3, || true).unwrap();
+        for (a, b) in forward
+            .turn_loss_w_m
+            .iter()
+            .zip(backward.turn_loss_w_m.iter().rev())
+        {
+            assert!((a / b - 1.).abs() < 1e-9);
+        }
+        for (a, b) in forward.cells.iter().zip(&backward.cells) {
+            assert_eq!(a.foil, b.foil.map(|t| 1 - t));
+        }
+    }
+
+    #[test]
+    fn turn_inputs_reject_invalid_conductivities_and_honor_budgets_and_cancellation() {
+        let w = pair();
+        let invalid = |s: &[f64], mesh| {
+            let result = solve_turns(&w, 50e3, s, mesh, 2, || panic!("invalid parameters"));
+            assert!(matches!(result, Err(Error::Invalid(_))));
+        };
+        invalid(&SIGMA[..1], REFERENCE);
+        invalid(&SIGMA, SIGMA[1]);
+        for bad in [0., -1., f64::NAN, f64::INFINITY] {
+            invalid(&[SIGMA[0], bad], REFERENCE);
+            invalid(&SIGMA, bad);
+        }
+        let result = solve_turns(&w, 50e3, &SIGMA, REFERENCE, 2, || false);
+        assert_eq!(result.unwrap_err(), Error::Cancelled);
+        let result = solve_turns(&w, 1e15, &SIGMA, REFERENCE, 16, || true);
+        assert_eq!(result.unwrap_err(), Error::MeshTooLarge);
+    }
 }

@@ -215,6 +215,357 @@ fn replay_navigation_across_sizes() {
     assert!(s.tasks.open);
 }
 
+fn wait_for_ac(s: &mut Studio) {
+    let start = Instant::now();
+    while s.ac.running() {
+        assert!(start.elapsed() < Duration::from_secs(30));
+        s.poll_ac();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn electrothermal_project_replays_and_invalidates_all_three_exports_together() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    let (project, _) =
+        Project::parse(include_bytes!("../../fixtures/ac/dab-thermal.wlproj")).unwrap();
+    assert!(project.ac_mode && project.ac.coupled && project.thermal.is_some());
+    s.doc = project;
+    assert_eq!(
+        s.ac_export(AcInput).unwrap(),
+        include_bytes!("../../fixtures/ac/thermal.json")
+    );
+    s.doc.ac.resolution = 2;
+    s.doc.ac.max_order = 1;
+    s.perform(AcLoss, &ctx);
+    wait_for_ac(&mut s);
+    let result: serde_json::Value =
+        serde_json::from_slice(&s.ac_export(AcResults).unwrap()).unwrap();
+    let steps = result["steps"].as_array().unwrap();
+    assert!(steps.len() > 1);
+    assert_eq!(steps[0]["winding_c"], result["settings"]["ambient_c"]);
+    assert_eq!(steps.last().unwrap()["dc_w"], result["ac"]["dc_w"]);
+    let history = s.ac_export(ThermalCsv).unwrap();
+    let csv = std::str::from_utf8(&history).unwrap();
+    assert_eq!(csv.lines().count(), steps.len() + 1);
+    assert!(csv.lines().all(|l| l.split(',').count() == 12));
+    assert!(String::from_utf8(s.ac_export(AcCsv).unwrap())
+        .unwrap()
+        .contains("wl.ac-loss.v3,simulation,1,"));
+    let prev = s.edit();
+    s.doc.thermal.as_mut().unwrap().winding_core_mk_w += 3.;
+    s.record_edit(prev, false);
+    assert!(s.ac_export(AcInput).is_ok());
+    for action in [AcResults, AcCsv, ThermalCsv] {
+        assert!(s.ac_export(action).is_err());
+    }
+    s.perform(Undo, &ctx);
+    assert_eq!(s.ac_export(ThermalCsv).unwrap(), history);
+    s.doc.design.grade = crate::design::Grade::N97;
+    s.perform(Run, &ctx);
+    wait_for_ac(&mut s);
+    assert!(s.ac_export(ThermalCsv).is_err());
+    s.doc.design.grade = crate::design::Grade::N87;
+    assert!(s.ac_export(AcResults).is_err());
+}
+
+#[test]
+fn thermal_settings_require_feedback_and_positive_resistances_on_load() {
+    let bytes = include_bytes!("../../fixtures/ac/dab-thermal.wlproj");
+    let (mut project, _) = Project::parse(bytes).unwrap();
+    project.ac.coupled = false;
+    assert!(Project::parse(&serde_json::to_vec(&project).unwrap()).is_err());
+    project.ac.coupled = true;
+    project.thermal.as_mut().unwrap().winding_ambient_mk_w = 0.;
+    assert!(Project::parse(&serde_json::to_vec(&project).unwrap()).is_err());
+    let (old, _) = Project::parse(include_bytes!("../../fixtures/ac/dab-foil.wlproj")).unwrap();
+    assert!(old.thermal.is_none());
+}
+
+#[test]
+fn window_temperatures_preserve_turn_identity_and_invalidate_on_boundary_edits() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    let (mut doc, _) = Project::parse(include_bytes!("../../fixtures/ac/dab-heat.wlproj")).unwrap();
+    s.doc = doc.clone();
+    assert_eq!(
+        s.ac_export(AcInput).unwrap(),
+        include_bytes!("../../fixtures/ac/dab-heat.json")
+    );
+    doc.heat.as_mut().unwrap().settings.h_w_m2k = 0.;
+    assert!(Project::parse(&serde_json::to_vec(&doc).unwrap()).is_err());
+
+    // An uncoupled sinusoid still produces a thermal map and a per-turn
+    // table, without requiring a core-loss fit or a DAB operating point.
+    s.doc.design.grade = crate::design::Grade::N97;
+    s.doc.ac.dab = false;
+    s.doc.ac.coupled = false;
+    s.doc.thermal = None;
+    s.doc.ac.resolution = 2;
+    s.perform(AcLoss, &ctx);
+    wait_for_ac(&mut s);
+    let csv = String::from_utf8(s.ac_export(HeatCsv).unwrap()).unwrap();
+    assert_eq!(csv.lines().count(), 31);
+    assert!(csv.lines().all(|line| line.split(',').count() == 12));
+    assert!(csv.contains("simulation,11,secondary,1,"));
+    assert!(csv.contains("simulation,21,primary,11,"));
+    assert!(s.ac_export(ThermalCsv).is_err());
+    let old = s.edit();
+    s.doc.heat.as_mut().unwrap().settings.insulation_w_mk *= 2.;
+    s.record_edit(old, false);
+    assert!(s.ac_export(HeatCsv).is_err());
+    assert!(s.ac_export(AcResults).is_err());
+    s.perform(Undo, &ctx);
+    assert_eq!(s.ac_export(HeatCsv).unwrap(), csv.as_bytes());
+}
+
+#[test]
+fn turn_feedback_roundtrip_and_exports_are_bound_to_the_current_project() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    let (project, _) =
+        Project::parse(include_bytes!("../../fixtures/ac/turn-feedback.wlproj")).unwrap();
+    s.doc = project;
+    assert!(s.doc.heat.unwrap().feedback && s.doc.thermal.is_none());
+    assert_eq!(
+        s.ac_export(AcInput).unwrap(),
+        include_bytes!("../../fixtures/ac/turn-feedback.json")
+    );
+    let mut conflict = s.doc.clone();
+    conflict.thermal = Some(Default::default());
+    assert!(Project::parse(&serde_json::to_vec(&conflict).unwrap()).is_err());
+    conflict.thermal = None;
+    conflict.ac.coupled = false;
+    assert!(Project::parse(&serde_json::to_vec(&conflict).unwrap()).is_err());
+    // A sine study has no phase or bridge current limit. Leave the two DAB
+    // columns blank rather than supplying fictitious zero-valued readings.
+    s.doc.ac.coupled = false;
+    s.doc.ac.dab = false;
+    s.doc.ac.resolution = 2;
+    s.perform(AcLoss, &ctx);
+    wait_for_ac(&mut s);
+    let output = s.ac.current(&s.doc).unwrap();
+    let fb = output.feedback.as_ref().unwrap();
+    let iterations = fb.steps.len();
+    assert!(iterations > 1 && output.conductivity_s_m.is_none());
+    let history = String::from_utf8(s.ac_export(FeedbackCsv).unwrap()).unwrap();
+    assert_eq!(history.lines().count(), 1 + 30 * iterations);
+    for line in history.lines().skip(1) {
+        let fields: Vec<_> = line.split(',').collect();
+        assert_eq!(fields.len(), 16);
+        assert_eq!(&fields[12..14], &["", ""]);
+    }
+    let rows = String::from_utf8(s.ac_export(HeatCsv).unwrap()).unwrap();
+    assert!(rows.lines().all(|line| line.split(',').count() == 15));
+    assert!(rows.contains("wl.turn-temperatures.v2,simulation,19,secondary,9,"));
+    assert!(String::from_utf8(s.ac_export(AcCsv).unwrap())
+        .unwrap()
+        .contains("wl.ac-loss.v5,simulation,1,"));
+    assert!(s.ac_export(ThermalCsv).is_err());
+    let old = s.edit();
+    s.doc.heat.as_mut().unwrap().feedback = false;
+    s.record_edit(old, false);
+    for action in [AcResults, AcCsv, HeatCsv, FeedbackCsv] {
+        assert!(s.ac_export(action).is_err());
+    }
+    s.perform(Undo, &ctx);
+    assert_eq!(s.ac_export(FeedbackCsv).unwrap(), history.as_bytes());
+}
+
+#[test]
+fn turn_feedback_and_two_node_controls_switch_in_both_languages() {
+    in_both_languages(|ctx, mut s| {
+        (s.doc, _) =
+            Project::parse(include_bytes!("../../fixtures/ac/turn-feedback.wlproj")).unwrap();
+        s.doc.ac.resolution = 2;
+        s.doc.ac.max_order = 1;
+        s.perform(AcLoss, &ctx);
+        wait_for_ac(&mut s);
+        click_label(&ctx, &mut s, "电热迭代");
+        assert!(s.doc.thermal.is_some() && !s.doc.heat.unwrap().feedback);
+        click_label(&ctx, &mut s, "逐匝电热反馈");
+        assert!(s.doc.thermal.is_none() && s.doc.heat.unwrap().feedback);
+        click_label(&ctx, &mut s, "正弦电流");
+        assert!(!s.doc.ac.dab && !s.doc.ac.coupled && s.doc.heat.unwrap().feedback);
+        click_label(&ctx, &mut s, "DAB 电路谐波");
+        assert!(s.doc.ac.dab && s.doc.ac.coupled && s.doc.heat.unwrap().feedback);
+        click_label(&ctx, &mut s, "二维温度场");
+        assert!(s.doc.heat.is_none());
+        assert_eq!(s.doc.ac.temperature_c, 20.);
+        click_label(&ctx, &mut s, "二维温度场");
+        assert!(s.doc.heat.unwrap().feedback);
+    });
+}
+
+#[test]
+fn local_flux_mode_and_project_geometry_invalidate_the_same_exports() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    (s.doc, _) = Project::parse(include_bytes!("../../fixtures/ac/local-loss.wlproj")).unwrap();
+    let expected = include_bytes!("../../fixtures/ac/local-loss.json");
+    assert_eq!(s.ac_export(AcInput).unwrap(), expected);
+    let copy = Project::parse(&serde_json::to_vec(&s.doc).unwrap())
+        .unwrap()
+        .0;
+    assert_eq!(s.doc.heat.unwrap(), copy.heat.unwrap());
+    s.doc.heat.as_mut().unwrap().transient = None;
+    s.doc.ac.max_order = 1;
+    s.perform(AcLoss, &ctx);
+    wait_for_ac(&mut s);
+    let table = String::from_utf8(s.ac_export(LocalLossCsv).unwrap()).unwrap();
+    assert_eq!(table.lines().count(), 4601);
+    assert!(table
+        .lines()
+        .nth(1)
+        .unwrap()
+        .starts_with("wl.local-core-loss.v1,simulation,0,"));
+    let mesh = s.doc.design.geometry.mesh_mm;
+    s.doc.design.geometry.mesh_mm = mesh * 0.5;
+    for a in [LocalLossCsv, HeatCsv, MaterialsCsv, AcResults] {
+        assert!(s.ac_export(a).is_err());
+    }
+    s.doc.design.geometry.mesh_mm = mesh;
+    assert_eq!(s.ac_export(LocalLossCsv).unwrap(), table.as_bytes());
+    click_label(&ctx, &mut s, "按局部磁密发热");
+    let uniform: serde_json::Value =
+        serde_json::from_slice(&s.ac_export(AcInput).unwrap()).unwrap();
+    assert!(uniform["heat"]["assembly"].get("local_loss").is_none());
+    assert!(uniform["core"].get("geometry").is_none());
+    assert!(s.ac_export(LocalLossCsv).is_err());
+    s.perform(AcLoss, &ctx);
+    wait_for_ac(&mut s);
+    assert!(s.ac_export(MaterialsCsv).is_ok());
+    assert!(s.ac_export(LocalLossCsv).is_err());
+    let msg = i18n::en("局部磁密为 17.200 至 64.500 mT，超出铁损模型的 15 至 60 mT 范围");
+    assert!(msg.starts_with("Local flux spans 17.200 to 64.500 mT"));
+}
+
+#[test]
+fn frame_controls_roundtrip_and_never_leave_orphaned_core_settings() {
+    in_both_languages(|ctx, mut s| {
+        (s.doc, _) = Project::parse(include_bytes!("../../fixtures/ac/assembly.wlproj")).unwrap();
+        assert_eq!(
+            s.ac_export(AcInput).unwrap(),
+            include_bytes!("../../fixtures/ac/assembly.json")
+        );
+        let mut invalid = s.doc.clone();
+        invalid.ac.dab = false;
+        invalid.ac.coupled = false;
+        assert!(Project::parse(&serde_json::to_vec(&invalid).unwrap()).is_err());
+        let heat = s.doc.heat.as_mut().unwrap();
+        heat.transient = None;
+        heat.assembly.as_mut().unwrap().turn_w_mk = 1.79;
+        let original = *heat;
+        s.doc.ac.max_order = 1;
+        s.perform(AcLoss, &ctx);
+        wait_for_ac(&mut s);
+        click_label(&ctx, &mut s, "材料分区");
+        let table = String::from_utf8(s.ac_export(MaterialsCsv).unwrap()).unwrap();
+        assert_eq!(table.lines().count(), 6);
+        assert!(table.contains("simulation,2,turn,1.79,,"));
+        let bytes = serde_json::to_vec(&s.doc).unwrap();
+        assert_eq!(Project::parse(&bytes).unwrap().0.heat.unwrap(), original);
+        click_label(&ctx, &mut s, "磁芯与绝缘");
+        assert!(s.ac_export(MaterialsCsv).is_err());
+        assert!(s.doc.heat.unwrap().assembly.is_none());
+        click_label(&ctx, &mut s, "磁芯与绝缘");
+        assert_eq!(s.doc.heat.unwrap(), original);
+        assert_eq!(s.ac_export(MaterialsCsv).unwrap(), table.as_bytes());
+        click_label(&ctx, &mut s, "正弦电流");
+        assert!(s.doc.heat.unwrap().assembly.is_none());
+        let input: serde_json::Value =
+            serde_json::from_slice(&s.ac_export(AcInput).unwrap()).unwrap();
+        assert!(input.get("core").is_none());
+        click_label(&ctx, &mut s, "DAB 电路谐波");
+        click_label(&ctx, &mut s, "磁芯与绝缘");
+        assert_eq!(s.doc.heat.unwrap(), original);
+        click_label(&ctx, &mut s, "电热迭代");
+        assert!(s.doc.thermal.is_some() && s.doc.heat.unwrap().assembly.is_none());
+        assert!(s.ac_export(AcInput).is_ok());
+    });
+}
+
+#[test]
+fn transient_profile_is_saved_and_only_converged_data_can_be_exported() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    (s.doc, _) = Project::parse(include_bytes!("../../fixtures/ac/transient.wlproj")).unwrap();
+    assert_eq!(
+        s.ac_export(AcInput).unwrap(),
+        include_bytes!("../../fixtures/ac/transient.json")
+    );
+    let mut invalid = s.doc.clone();
+    invalid.heat.as_mut().unwrap().feedback = false;
+    assert!(Project::parse(&serde_json::to_vec(&invalid).unwrap()).is_err());
+    let t = s.doc.heat.as_mut().unwrap().transient.as_mut().unwrap();
+    t.steps = 2;
+    t.initial_steps = 1;
+    s.doc.ac.dab = false;
+    s.doc.ac.coupled = false;
+    s.doc.ac.sine_rms_a = 20.;
+    s.perform(AcLoss, &ctx);
+    assert!(s.ac_export(TransientCsv).is_err());
+    wait_for_ac(&mut s);
+    let time = String::from_utf8(s.ac_export(TransientCsv).unwrap()).unwrap();
+    let turns = String::from_utf8(s.ac_export(TimeTurnsCsv).unwrap()).unwrap();
+    assert_eq!(time.lines().count(), 3);
+    assert_eq!(turns.lines().count(), 61);
+    assert!(time
+        .lines()
+        .skip(1)
+        .all(|line| line.contains(",,,") && line.split(',').count() == 20));
+    let losses = String::from_utf8(s.ac_export(AcCsv).unwrap()).unwrap();
+    let row = losses.lines().nth(1).unwrap();
+    assert!(row.starts_with("wl.ac-loss.v7,simulation,") && row.ends_with(",20"));
+    assert!(s.ac_export(HeatCsv).is_err() && s.ac_export(FeedbackCsv).is_err());
+    let edit = s.edit();
+    s.doc
+        .heat
+        .as_mut()
+        .unwrap()
+        .transient
+        .as_mut()
+        .unwrap()
+        .copper_j_m3k *= 1.1;
+    s.record_edit(edit, false);
+    for action in [TransientCsv, TimeTurnsCsv, AcCsv, AcResults] {
+        assert!(s.ac_export(action).is_err());
+    }
+    s.perform(Undo, &ctx);
+    assert_eq!(s.ac_export(TransientCsv).unwrap(), time.as_bytes());
+    assert_eq!(s.ac_export(TimeTurnsCsv).unwrap(), turns.as_bytes());
+}
+
+#[test]
+fn thermal_modes_preserve_the_schedule_without_combining_network_and_transient() {
+    in_both_languages(|ctx, mut s| {
+        (s.doc, _) =
+            Project::parse(include_bytes!("../../fixtures/ac/turn-feedback.wlproj")).unwrap();
+        s.doc.ac.dab = false;
+        s.doc.ac.coupled = false;
+        s.doc.ac.sine_rms_a = 5.;
+        s.doc.ac.resolution = 2;
+        s.perform(AcLoss, &ctx);
+        wait_for_ac(&mut s);
+        click_label(&ctx, &mut s, "瞬态热仿真");
+        let time = s.doc.heat.unwrap().transient.unwrap();
+        click_label(&ctx, &mut s, "DAB 电路谐波");
+        assert!(s.doc.ac.coupled && s.doc.heat.unwrap().feedback);
+        click_label(&ctx, &mut s, "电热迭代");
+        assert!(s.doc.thermal.is_some() && s.doc.heat.unwrap().transient.is_none());
+        click_label(&ctx, &mut s, "逐匝电热反馈");
+        click_label(&ctx, &mut s, "瞬态热仿真");
+        assert!(s.doc.thermal.is_none());
+        assert_eq!(s.doc.heat.unwrap().transient, Some(time));
+        click_label(&ctx, &mut s, "二维温度场");
+        assert!(s.doc.heat.is_none());
+        click_label(&ctx, &mut s, "二维温度场");
+        assert_eq!(s.doc.heat.unwrap().transient, Some(time));
+        assert!(s.ac_export(AcInput).is_ok());
+    });
+}
+
 #[test]
 fn ac_panel_rejects_litz_and_stale_results() {
     let ctx = Context::default();
@@ -721,16 +1072,30 @@ fn ac_target_uses_the_dab_series_branch_and_rejects_disconnected_drawings() {
     s.doc.ac.max_order = 1;
     s.doc.ac.resolution = 2;
     s.perform(AcLoss, &ctx);
-    let start = Instant::now();
-    while s.ac.running() {
-        assert!(start.elapsed() < Duration::from_secs(30));
-        s.poll_ac();
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    wait_for_ac(&mut s);
     let fields: serde_json::Value =
         serde_json::from_slice(&s.ac_export(AcResults).unwrap()).unwrap();
     assert!((fields["total_rms_a"].as_f64().unwrap() - point.rms_a).abs() < 1e-8);
     assert_eq!(fields["excitation_status"], point.status);
+    assert!(s
+        .ac_export(AcCsv)
+        .unwrap()
+        .windows(13)
+        .any(|s| s == b"wl.ac-loss.v1"));
+    s.doc.ac.coupled = true;
+    assert!(s.ac_export(AcResults).is_err());
+    s.perform(Run, &ctx);
+    wait_for_ac(&mut s);
+    let csv = String::from_utf8(s.ac_export(AcCsv).unwrap()).unwrap();
+    let (header, line) = csv.trim_end().split_once('\n').unwrap();
+    assert!(line.starts_with("wl.ac-loss.v2,simulation,1,"));
+    assert_eq!(header.split(',').count(), line.split(',').count());
+    let fields: serde_json::Value =
+        serde_json::from_slice(&s.ac_export(AcResults).unwrap()).unwrap();
+    let coupled = &fields["coupled"];
+    assert_eq!(coupled["external_uh"], 4.);
+    assert_eq!(coupled["resistance_mohm"], 12.);
+    assert!((coupled["reference"]["rms_a"].as_f64().unwrap() - point.rms_a).abs() < 1e-8);
     s.doc.circuit.parts[2].x += 10.;
     assert!(s.ac_export(AcCsv).is_ok());
     s.doc.circuit.parts[3].value = 10.;
@@ -741,5 +1106,6 @@ fn ac_target_uses_the_dab_series_branch_and_rejects_disconnected_drawings() {
     s.doc.circuit.wires.pop();
     assert!(s.ac_export(AcInput).is_err());
     s.doc.ac.dab = false;
+    s.doc.ac.coupled = false;
     assert_eq!(input(&s), (0., 0.));
 }

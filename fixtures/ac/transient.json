@@ -1,0 +1,75 @@
+{
+  "schema": "wl.ac-foil.v1",
+  "window": {
+    "dab": {
+      "external_uh": 5.0,
+      "frequency_hz": 50000.0,
+      "peak_limit_a": 260.0,
+      "resistance_mohm": 0,
+      "target_w": 100000.0,
+      "vin_v": 800.0,
+      "vout_v": 320.0
+    },
+    "height_mm": 100.0,
+    "layers": [
+      {
+        "bottom_mm": 3.0,
+        "gap_before_mm": 2.0,
+        "height_mm": 94.0,
+        "thickness_mm": 3.0,
+        "turns": 10
+      },
+      {
+        "bottom_mm": 3.0,
+        "gap_before_mm": 1.5,
+        "height_mm": 94.0,
+        "thickness_mm": 6.0,
+        "turns": -10
+      },
+      {
+        "bottom_mm": 3.0,
+        "gap_before_mm": 1.5,
+        "height_mm": 94.0,
+        "thickness_mm": 3.0,
+        "turns": 10
+      }
+    ],
+    "mesh_mm": 0.5,
+    "path_mm": [
+      300.0,
+      0,
+      0
+    ],
+    "schema": "wl.window.v1",
+    "secondary_offsets_mm": [
+      0
+    ],
+    "width_mm": 22.0
+  },
+  "settings": {
+    "temperature_c": 25.0,
+    "fill": 0.9,
+    "resolution": 2,
+    "dab": true,
+    "coupled": true,
+    "max_order": 3,
+    "sine_rms_a": 100.0
+  },
+  "heat": {
+    "ambient_c": 25.0,
+    "settings": {
+      "copper_w_mk": 385.0,
+      "insulation_w_mk": 4.0,
+      "h_w_m2k": 3000.0
+    },
+    "feedback": true,
+    "transient": {
+      "dt_s": 10.0,
+      "steps": 12,
+      "initial_load_pct": 50.0,
+      "initial_steps": 3,
+      "copper_j_m3k": 3450000.0,
+      "insulation_j_m3k": 1600000.0
+    }
+  }
+}

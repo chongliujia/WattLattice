@@ -340,3 +340,17 @@ ZVS 初筛    ·    仅判极性	ZVS check    ·    Polarity
 周期抖动需要有脉冲的 MOSFET 或 IGBT	Period jitter requires a pulsed MOSFET or IGBT.
 死区过长，请减小死区或周期抖动	Dead time too long. Reduce dead time or period jitter.
 全部电压和频率组合    ·    {} {}    {} {}    {} {}\n点击定位到该档位	All voltage and frequency pairs    ·    {} {}    {} {}    {} {}\nClick to select this group
+功率扫描	Power sweep
+铜损扫描要求原副边均为铜箔	Use foil on both windings to sweep copper loss.
+铜箔扫描需要目标功率模式与频变阻抗耦合	Use power control and impedance feedback to run a foil sweep.
+计算频变铜损	Include AC foil loss
+使用交流铜损页的铜温、厚度占比、网格和最高阶次。仅适用于铜箔绕组。	Use copper temperature, fill, mesh and cutoff from AC Loss. Foil windings only.
+铜损页采用各阶绕组阻抗。峰值筛选和 ZVS 初筛保留恒参时域模型。	Foil loss uses the impedance of each harmonic. Peak and ZVS screens use fixed parameters.
+绕组铜损	Foil loss
+应用到交流铜损	Apply to AC Loss
+此功率在所选谐波下不可达	Target unreachable at the selected cutoff.
+铜损扫描统计	Foil sweep totals
+有解 / 全部	Solved / total
+阶次改变超限判断	Cutoff sensitive
+扫描完成    ·    {} 个工况    ·    {} 组频域场    ·    {t:.0} ms	Sweep done    ·    {} points    ·    {} AC field sets    ·    {t:.0} ms
+正在求解铜箔交流场    {field} / {frequencies}    ·    {khz} kHz	Solving foil fields    {field} / {frequencies}    ·    {khz} kHz

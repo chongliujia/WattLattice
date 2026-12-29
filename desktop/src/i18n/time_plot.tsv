@@ -1,0 +1,18 @@
+时间 s	Time (s)
+负载 %	Load (%)
+铜均温 °C	Mean (°C)
+散热 W	Cooling (W)
+储热 W	Storage (W)
+储能 kJ	Energy (kJ)
+负载段	Load
+铜区均温	Cu mean
+散热功率	Cooling
+储热功率	Storage
+瞬态图以秒为横轴。温度从环境温度起算，读数为每步末值。悬停可预览，单击曲线或表格锁定该步，再次单击恢复最新一步。	Time is in seconds. Temperatures start at ambient and are sampled at the end of each step. Hover to preview a step. Click the plot or a row to pin it and click again to follow the latest step.
+每段功率使用该步末值。铜损等于边界散热与储热功率之和。储热功率为负表示窗口正在释放热量。	Each interval uses its end-of-step power. Copper loss equals cooling plus the rate of energy storage. Negative storage means the window is releasing heat.
+总热源为铜损与铁损之和，等于外表面散热与储热功率之和。负储热功率表示整体正在释放热量。	Total heat combines copper and core losses. It equals surface cooling plus the rate of energy storage. Negative storage means the assembly is releasing heat.
+铜箔峰值	Cu peak
+总热源	Total heat
+铜峰值 °C	Cu pk °C
+芯峰值 °C	Core pk °C
+总热源 W	Total (W)

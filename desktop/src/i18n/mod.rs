@@ -49,7 +49,21 @@ impl Language {
     }
 }
 
-const CATALOGS: [&str; 4] = [
+const CATALOGS: [&str; 18] = [
+    include_str!("local_loss.tsv"),
+    include_str!("core_loss_plot.tsv"),
+    include_str!("assembly.tsv"),
+    include_str!("material_plot.tsv"),
+    include_str!("transient.tsv"),
+    include_str!("time_plot.tsv"),
+    include_str!("feedback.tsv"),
+    include_str!("feedback_plot.tsv"),
+    include_str!("temperature.tsv"),
+    include_str!("heat_plot.tsv"),
+    include_str!("thermal.tsv"),
+    include_str!("thermal_plot.tsv"),
+    include_str!("foil_sweep.tsv"),
+    include_str!("coupled_plot.tsv"),
     include_str!("shell.tsv"),
     include_str!("circuit.tsv"),
     include_str!("analysis.tsv"),

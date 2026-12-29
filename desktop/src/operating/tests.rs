@@ -352,3 +352,82 @@ fn compact_zvs_controls_switch_model_without_losing_device_values() {
         assert!(s.operating_export(OperatingCsv).is_ok());
     }
 }
+
+#[test]
+fn applying_a_fixed_temperature_point_preserves_thermal_settings_for_undo() {
+    for local in [false, true] {
+        let ctx = Context::default();
+        let mut s = Studio::new(&ctx, None, None);
+        s.doc.ac.coupled = true;
+        s.doc.ac.max_order = 1;
+        s.doc.ac.resolution = 2;
+        s.doc.ac.temperature_c = 70.;
+        let thermal = wl_studio::thermal::Settings {
+            ambient_c: 35.,
+            ..Default::default()
+        };
+        let heat = wl_studio::ac::HeatRequest {
+            feedback: true,
+            ..Default::default()
+        };
+        s.doc.heat = local.then_some(heat);
+        s.doc.thermal = (!local).then_some(thermal);
+        s.doc.sweep_settings.foil = true;
+        s.doc.sweep_settings.power = Some(["800", "320", "50", "75"].map(String::from));
+        s.perform(Operating, &ctx);
+        finish(&mut s);
+        assert_eq!(request(&s.doc).unwrap().foil.unwrap().temperature_c, 70.);
+        s.operating.view.foil = true;
+        s.operating.view.selected = 0;
+        s.apply_operating(&ctx).unwrap();
+        assert!(s.doc.thermal.is_none());
+        assert_eq!(s.doc.heat.map(|h| h.feedback), local.then_some(false));
+        assert_eq!(s.doc.ac.temperature_c, 70.);
+        s.ac.cancel();
+        s.perform(Undo, &ctx);
+        assert_eq!(s.doc.thermal, (!local).then_some(thermal));
+        assert_eq!(s.doc.heat, local.then_some(heat));
+        assert_eq!(s.doc.design.kw, 100.);
+    }
+}
+
+#[test]
+fn foil_axis_edits_invalidate_exports_and_apply_goes_to_ac_loss() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    s.doc.ac.max_order = 1;
+    s.doc.ac.resolution = 2;
+    s.doc.sweep_settings.power = Some(["800", "320", "50", "75,1000"].map(String::from));
+    s.open_foil_sweep(&ctx);
+    finish(&mut s);
+    assert!(s.operating.view.foil);
+    let data = String::from_utf8(s.operating_export(OperatingCsv).unwrap()).unwrap();
+    let cols = data.lines().next().unwrap().split(',').count();
+    assert!(data.lines().all(|l| l.split(',').count() == cols));
+    assert!(data.contains("UNREACHABLE,"));
+    let restored = Project::parse(&serde_json::to_vec(&s.doc).unwrap())
+        .unwrap()
+        .0;
+    assert!(restored.sweep_settings.foil);
+    s.doc.ac.temperature_c += 1.;
+    assert!(s.operating_export(OperatingCsv).is_err());
+    s.doc.ac.temperature_c -= 1.;
+    s.operating.view.selected = 1;
+    assert!(s.apply_operating(&ctx).is_err());
+    s.operating.view.selected = 0;
+    let point = s.operating.result.as_ref().unwrap().rows[0].foil.unwrap();
+    s.apply_operating(&ctx).unwrap();
+    assert!(s.workspace() == AcLoss && s.doc.ac.coupled && !s.doc.operating_view);
+    assert_eq!(s.doc.design.kw, 75.);
+    let start = std::time::Instant::now();
+    while s.ac.running() {
+        assert!(start.elapsed() < Duration::from_secs(30));
+        s.poll_ac();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let o: serde_json::Value = serde_json::from_slice(&s.ac_export(AcResults).unwrap()).unwrap();
+    assert!((o["loss_w"].as_f64().unwrap() - point.copper_w).abs() < 1e-7);
+    s.perform(Undo, &ctx);
+    assert_eq!(s.doc.design.kw, 100.);
+    assert!(!s.doc.ac.coupled);
+}

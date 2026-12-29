@@ -22,6 +22,8 @@ jobs:
           sudo apt-get install -y libxkbcommon-x11-0 libgl1-mesa-dri libegl1 libx11-dev libxi-dev libxrandr-dev libxcursor-dev libwayland-dev xvfb xauth
       - run: cargo test --locked --workspace
       - run: cargo build --locked --release -p wl-desktop -p wl-studio -p wl-cli
+      - name: Check the DAB harmonic operating points and winding fields
+        run: python tools/check_coupled.py runs/coupled-study --bundle
       - name: Package the native release
         run: python tools/package_desktop.py runs/package
       - name: Upload the portable desktop app
@@ -98,7 +100,12 @@ jobs:
           test -s runs/user-test/44-emi.png
           test -s runs/user-test/45-live.png
           test -s runs/user-test/48-turnoff.png
-          for name in overview magnetics core trigger; do
+          test -s runs/user-test/coupled-h7.png
+          test -s runs/user-test/coupled-loss.csv
+          cmp runs/user-test/coupled-project.json fixtures/ac/dab-foil.wlproj
+          cmp runs/user-test/thermal-project.json fixtures/ac/dab-thermal.wlproj
+          cmp runs/user-test/thermal-input.json fixtures/ac/thermal.json
+          for name in overview magnetics core trigger coupled foil-sweep thermal; do
             for lang in en zh; do
               test -s "runs/user-test/$name-$lang.png"
               test -s "docs/images/$name-$lang.png"
@@ -109,6 +116,33 @@ jobs:
           python tools/check_acquisition.py runs/user-test --extended --bundle
           python tools/check_measurement.py runs/user-test --bundle
           python tools/check_workflow.py runs/user-test
+          python tools/check_thermal.py runs/user-test --engine target/release/wl-engine
+          python tools/thermal_study.py runs/thermal-study --heat --engine target/release/wl-engine
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/heat-ui fixtures/ac/dab-heat.wlproj
+          python tools/check_heat.py runs/heat-ui --coarse --engine target/release/wl-engine
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/turn-ui fixtures/ac/turn-feedback.wlproj
+          python tools/check_turn_feedback.py runs/turn-ui --coarse --engine target/release/wl-engine
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/transient-ui fixtures/ac/transient.wlproj
+          python tools/check_transient.py runs/transient-ui --refine --steady --engine target/release/wl-engine
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/assembly-ui fixtures/ac/assembly.wlproj
+          python tools/check_assembly.py runs/assembly-ui --compare runs/assembly-study --bundle --engine target/release/wl-engine
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/local-ui fixtures/ac/local-loss.wlproj
+          python tools/check_local_loss.py runs/local-ui --compare runs/local-study --engine target/release/wl-engine --bundle
+          for lang in en zh; do
+            test -s "runs/heat-ui/heat-$lang.png"
+            test -s "docs/images/heat-$lang.png"
+            test -s "runs/turn-ui/turn-convergence-$lang.png"
+            test -s "docs/images/turn-convergence-$lang.png"
+            test -s "runs/transient-ui/transient-$lang.png"
+            test -s "docs/images/transient-$lang.png"
+            test -s "runs/local-ui/local-loss-$lang.png"
+            test -s "docs/images/local-loss-$lang.png"
+            for name in assembly materials; do
+              test -s "runs/assembly-ui/$name-$lang.png"
+              test -s "docs/images/$name-$lang.png"
+            done
+          done
+          python tools/check_foil_sweep.py runs/user-test --engine target/release/wl-engine
           python tools/check_dab_sweep.py runs/user-test --bundle
           xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/matched runs/envelope/P-S-P-1.5mm-matched.wlproj
           test -s runs/matched/matched-compact.png
@@ -122,6 +156,15 @@ jobs:
           if-no-files-found: warn
           path: |
             runs/user-test/*
+            runs/thermal-study/**
+            runs/heat-ui/*
+            runs/turn-ui/*
+            runs/transient-ui/*
+            runs/assembly-ui/*
+            runs/assembly-study/*
+            runs/local-ui/*
+            runs/local-study/WattLattice-local-loss.zip
+            runs/coupled-study/WattLattice-coupled.zip
             runs/matched/*.png
             runs/envelope/WattLattice-dab-envelope.zip
             runs/screens/*.png

@@ -46,7 +46,7 @@ pub(super) fn note(ui: &mut Ui, text: &str, color: Color32) {
             ui.add(Label::new(RichText::new(crate::i18n::tr(text)).color(color)).wrap());
         });
 }
-fn inputs(ui: &mut Ui, doc: &mut Project, busy: bool) {
+fn inputs(ui: &mut Ui, doc: &mut Project, view: &mut View, busy: bool) {
     let phase = doc.circuit.manual_phase;
     let mut axes = doc.sweep_settings.axes(doc);
     let nom = nominal(doc);
@@ -96,6 +96,23 @@ fn inputs(ui: &mut Ui, doc: &mut Project, busy: bool) {
                         *target = None;
                     }
                 });
+                if !phase {
+                    ui.add_space(4.);
+                    if ui
+                        .checkbox(
+                            &mut doc.sweep_settings.foil,
+                            crate::i18n::tr("计算频变铜损"),
+                        )
+                        .on_hover_text(crate::i18n::tr(
+                            "使用交流铜损页的铜温、厚度占比、网格和最高阶次。仅适用于铜箔绕组。",
+                        ))
+                        .changed()
+                    {
+                        view.foil = doc.sweep_settings.foil;
+                        view.zvs = false;
+                        view.filter = 0;
+                    }
+                }
                 ui.add_space(3.);
                 ui.add(
                     Label::new(
@@ -124,11 +141,21 @@ fn electrical(ui: &mut Ui, doc: &Project) {
         row(ui, "外接电感", &format!("{l:.4} µH"));
         row(ui, "外接电阻", &format!("{r:.3} mΩ"));
     }
-    note(
-        ui,
-        "阻抗折算到原边。整组工况采用同一绕组的静磁场漏感，未计入频变阻抗和温升。",
-        MUTED,
-    );
+    if doc.sweep_settings.foil && !doc.circuit.manual_phase {
+        row(ui, "铜温", &format!("{} °C", doc.ac.temperature_c));
+        row(ui, "最高阶", &doc.ac.max_order.to_string());
+        note(
+            ui,
+            "铜损页采用各阶绕组阻抗。峰值筛选和 ZVS 初筛保留恒参时域模型。",
+            MUTED,
+        );
+    } else {
+        note(
+            ui,
+            "阻抗折算到原边。整组工况采用同一绕组的静磁场漏感，未计入频变阻抗和温升。",
+            MUTED,
+        );
+    }
 }
 /// Across all voltage pairs and switching frequencies, not only the visible slice.
 fn coverage(ui: &mut Ui, i: &Input, o: &Output, view: &mut View) {
@@ -198,6 +225,75 @@ fn coverage(ui: &mut Ui, i: &Input, o: &Output, view: &mut View) {
     }
     ui.add_space(5.);
 }
+fn foil_details(ui: &mut Ui, out: &Output, selected: usize, can_apply: bool) -> bool {
+    let r = &out.rows[selected];
+    band(ui, "所选工况");
+    row(ui, "输入 / 输出", &format!("{} / {} V", r.vin_v, r.vout_v));
+    row(ui, "开关频率", &format!("{} kHz", r.frequency_khz));
+    row(ui, "目标功率", &format!("{} kW", r.demand));
+    band(ui, "频变阻抗耦合");
+    if let Some(p) = r.foil {
+        row(ui, "铜损", &format!("{:.2} W", p.copper_w));
+        row(ui, "移相角", &format!("{:.3}°", p.phase_deg));
+        row(ui, "原边有效值", &format!("{:.2} A", p.rms_a));
+        row(ui, "带限峰值", &format!("{:.2} A", p.peak_a));
+        let margin = out.peak_limit_a - p.peak_a;
+        row(
+            ui,
+            if margin >= 0. {
+                "峰值裕量"
+            } else {
+                "峰值超限"
+            },
+            &format!("{:.2} A", margin.abs()),
+        );
+        if p.peak_limit_sensitive {
+            note(ui, "不同阶次的峰值跨过限值，请复核波形。", WARN);
+        }
+    } else {
+        note(ui, "此功率在所选谐波下不可达", WARN);
+    }
+    let button = spot(ui, ui.available_width(), 46.).shrink2(vec2(12., 7.));
+    let mut actions = ui.new_child(UiBuilder::new().max_rect(button));
+    let apply = actions
+        .add_enabled(
+            can_apply && r.foil.is_some(),
+            Button::new(crate::i18n::tr("应用到交流铜损")).min_size(button.size()),
+        )
+        .clicked();
+    if let Some(p) = r.foil {
+        band(ui, "带限功率平衡");
+        row(ui, "输入功率", &format!("{:.3} kW", p.pin_w * 1e-3));
+        row(ui, "输出功率", &format!("{:.3} kW", p.pout_w * 1e-3));
+        row(ui, "外接电阻损耗", &format!("{:.2} W", p.external_w));
+    }
+    band(ui, "恒参基准（时域）");
+    if let (Some(peak), Some(phase)) = (r.peak_a, r.phase_deg) {
+        row(ui, "移相角", &format!("{phase:.3}°"));
+        row(ui, "原边峰值", &format!("{peak:.2} A"));
+    } else {
+        note(ui, "恒参工作点无可用解", MUTED);
+    }
+    note(ui, "差异包含谐波截断误差", MUTED);
+    apply
+}
+
+fn foil_counts(ui: &mut Ui, o: &Output) {
+    let mut solved = 0;
+    let mut exceeded = 0;
+    let mut sensitive = 0;
+    for p in o.rows.iter().filter_map(|r| r.foil) {
+        solved += 1;
+        exceeded += usize::from(p.peak_a > o.peak_limit_a);
+        sensitive += usize::from(p.peak_limit_sensitive);
+    }
+    band(ui, "铜损扫描统计");
+    row(ui, "有解 / 全部", &format!("{} / {}", solved, o.rows.len()));
+    row(ui, "功率不可达", &(o.rows.len() - solved).to_string());
+    row(ui, "带限峰值超限", &exceeded.to_string());
+    row(ui, "阶次改变超限判断", &sensitive.to_string());
+}
+
 fn detail(ui: &mut Ui, out: &Output, view: &mut View, can_apply: bool) -> bool {
     let r = &out.rows[view.selected];
     let k = kind(r);
@@ -387,8 +483,13 @@ impl Studio {
             && !ui.ctx().wants_keyboard_input()
             && !Popup::is_any_open(ui.ctx())
             && ui.input(|i| i.key_pressed(Key::Escape));
-        if back.button(crate::i18n::tr("‹   返回原理图")).clicked() || escape {
-            command = Some(Circuit);
+        let (destination, caption) = if self.operating.from_ac {
+            (AcLoss, "‹   返回交流铜损")
+        } else {
+            (Circuit, "‹   返回原理图")
+        };
+        if back.button(crate::i18n::tr(caption)).clicked() || escape {
+            command = Some(destination);
         }
         back.separator();
         if !small {
@@ -399,14 +500,37 @@ impl Studio {
             );
         }
         let view = &mut self.operating.view;
-        let old = view.zvs;
-        back.selectable_value(&mut view.zvs, false, crate::i18n::tr("峰值筛选"));
-        back.selectable_value(&mut view.zvs, true, crate::i18n::tr("ZVS 初筛"))
-            .on_hover_text(crate::i18n::tr("同时检查峰值与两侧换流条件"));
-        if old != view.zvs {
+        let with_foil = !self.doc.circuit.manual_phase && self.doc.sweep_settings.foil;
+        view.foil &= with_foil;
+        let old = (view.zvs, view.foil);
+        if back
+            .selectable_label(!view.foil && !view.zvs, crate::i18n::tr("峰值筛选"))
+            .clicked()
+        {
+            view.zvs = false;
+            view.foil = false;
+        }
+        if back
+            .selectable_label(view.zvs, crate::i18n::tr("ZVS 初筛"))
+            .on_hover_text(crate::i18n::tr("同时检查峰值与两侧换流条件"))
+            .clicked()
+        {
+            view.zvs = true;
+            view.foil = false;
+        }
+        if with_foil
+            && back
+                .selectable_label(view.foil, crate::i18n::tr("绕组铜损"))
+                .clicked()
+        {
+            view.foil = true;
+            view.zvs = false;
+        }
+        if old != (view.zvs, view.foil) {
             view.filter = 0;
             view.locate = true;
         }
+        let mut apply = false;
         let request = aside(ui, left, "sweep-axes", |u| {
             if self.operating.view.zvs || self.doc.sweep_settings.charge.is_some() {
                 zvs::inputs(
@@ -416,12 +540,24 @@ impl Studio {
                     busy,
                 );
             }
-            inputs(u, &mut self.doc, busy);
+            inputs(u, &mut self.doc, &mut self.operating.view, busy);
             let check = request(&self.doc);
             let panel = &mut self.operating;
             if let (Ok(i), Some(o)) = (&check, &panel.result) {
                 if panel.input.as_ref() == Some(i) {
-                    coverage(u, i, o, &mut panel.view);
+                    if panel.view.foil {
+                        foil_counts(u, o);
+                        if small {
+                            apply = foil_details(
+                                u,
+                                o,
+                                panel.view.selected,
+                                !self.ac.running() && !self.circuit.running(),
+                            );
+                        }
+                    } else {
+                        coverage(u, i, o, &mut panel.view);
+                    }
                 }
             }
             electrical(u, &self.doc);
@@ -435,7 +571,7 @@ impl Studio {
             .as_ref()
             .is_some_and(|i| request.as_ref().is_ok_and(|q| q == i));
         let valid = matches && panel.result.is_some();
-        if !small {
+        if !small && (!with_foil || wide) {
             back.colored_label(
                 MUTED,
                 crate::i18n::tr(if phase {
@@ -487,20 +623,43 @@ impl Studio {
                 command = Some(a);
             }
         }
-        let mut apply = false;
         let mut status = String::new();
         let mut color = MUTED;
         if let (Some(output), Ok(i)) = (panel.result.as_ref().filter(|_| valid), &request) {
             let view = &mut panel.view;
-            aside(ui, right, "sweep-inspect", |u| {
-                apply = detail(u, output, view, !self.circuit.running())
-            });
-            plot::show(ui, center, i, output, view);
             let t = panel.duration.as_secs_f64() * 1000.;
-            status = format!(
-                "扫描完成    ·    {} 个工况    ·    窗口漏感求解 1 次    ·    {t:.2} ms",
-                output.rows.len()
-            );
+            if view.foil {
+                let canvas = if small {
+                    Rect::from_min_max(center.min, body.max)
+                } else {
+                    center
+                };
+                foil::show(ui, canvas, i, output, view);
+                if !small {
+                    apply = aside(ui, right, "foil-inspect", |u| {
+                        foil_details(
+                            u,
+                            output,
+                            view.selected,
+                            !self.ac.running() && !self.circuit.running(),
+                        )
+                    });
+                }
+                status = format!(
+                    "扫描完成    ·    {} 个工况    ·    {} 组频域场    ·    {t:.0} ms",
+                    output.rows.len(),
+                    i.frequency_khz.len()
+                );
+            } else {
+                aside(ui, right, "sweep-inspect", |u| {
+                    apply = detail(u, output, view, !self.circuit.running())
+                });
+                plot::show(ui, center, i, output, view);
+                status = format!(
+                    "扫描完成    ·    {} 个工况    ·    窗口漏感求解 1 次    ·    {t:.2} ms",
+                    output.rows.len()
+                );
+            }
             color = TEAL;
         } else {
             let blank = Rect::from_min_max(center.min, body.max);
@@ -510,17 +669,30 @@ impl Studio {
                 ui.ctx().request_repaint_after(Duration::from_millis(40));
                 let total = count(panel.input.as_ref().unwrap());
                 let done = worker.done.load(Ordering::Relaxed);
+                let field = worker.field.load(Ordering::Relaxed);
+                let frequencies = panel.input.as_ref().unwrap().frequency_khz.len();
+                let done_fraction = done as f32 / total as f32;
+                let fraction = if panel.input.as_ref().unwrap().foil.is_none() {
+                    done_fraction
+                } else if field > 0 {
+                    (field as f32 - 0.5) / (frequencies as f32 + 1.)
+                } else if done == 0 {
+                    0.
+                } else {
+                    (frequencies as f32 + done_fraction) / (frequencies as f32 + 1.)
+                };
                 let progress =
                     Rect::from_center_size(origin, vec2(blank.width().min(420.) * 0.9, 8.));
                 p.rect_filled(progress, 4, BORDER);
                 p.rect_filled(
-                    progress.with_max_x(
-                        progress.left() + progress.width() * done as f32 / total as f32,
-                    ),
+                    progress.with_max_x(progress.left() + progress.width() * fraction),
                     4,
                     TEAL,
                 );
-                status = if done == 0 {
+                status = if field > 0 {
+                    let khz = panel.input.as_ref().unwrap().frequency_khz[field - 1];
+                    format!("正在求解铜箔交流场    {field} / {frequencies}    ·    {khz} kHz")
+                } else if done == 0 {
                     "正在计算绕组漏感…".into()
                 } else {
                     format!("正在求解 DAB 工作点    {done} / {total}")
@@ -569,7 +741,7 @@ impl Studio {
         }
         line(&p, toolbar.left_bottom(), toolbar.right_bottom(), BORDER);
         line(&p, left.right_top(), left.right_bottom(), BORDER);
-        if valid {
+        if valid && !(panel.view.foil && small) {
             line(&p, right.left_top(), right.left_bottom(), BORDER);
         }
         p.rect_filled(footer, 0, if color == WARN { rgb(0xffeee3) } else { BG });
@@ -601,7 +773,9 @@ impl Studio {
                 &p,
                 footer.right_center() - vec2(13., 0.),
                 Align2::RIGHT_CENTER,
-                if panel.view.zvs {
+                if panel.view.foil {
+                    "带限峰值仅供初筛"
+                } else if panel.view.zvs {
                     "联合通过需峰值合格且两桥满足换流初筛    ·    未校核磁饱和及温升"
                 } else {
                     "本视图仅检查原边峰值    ·    点击「ZVS 初筛」检查两侧换流条件"

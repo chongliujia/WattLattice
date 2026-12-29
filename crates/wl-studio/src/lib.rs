@@ -5,9 +5,11 @@ pub mod adaptive;
 pub mod cad;
 pub mod circuit;
 pub mod core_fem;
+pub mod heat;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod reference;
 pub mod spectrum;
+pub mod thermal;
 pub mod winding;
 use serde::Serialize;
 use wl_physics::Dab;
@@ -188,6 +190,15 @@ fn solve_window(
     Ok(result)
 }
 
+/// Serialize one converged operating point and its thermal history together.
+/// Both the native UI and the engine use this format.
+#[derive(Serialize)]
+pub struct ThermalReport<'a> {
+    #[serde(flatten)]
+    pub thermal: &'a thermal::Output,
+    pub ac: &'a ac::Output,
+}
+
 /// Allow for the part and wire arrays in a saved schematic.
 pub const REQUEST_LIMIT: usize = 256 * 1024;
 
@@ -206,6 +217,15 @@ pub fn evaluate(input: &[u8]) -> Vec<u8> {
             let request: circuit::sweep::Input =
                 serde_json::from_value(v).map_err(|e| e.to_string())?;
             return serde_json::to_vec(&request.solve(|_, _| true)?).map_err(|e| e.to_string());
+        }
+        if v["schema"] == "wl.electrothermal.v1" {
+            let request: thermal::Input = serde_json::from_value(v).map_err(|e| e.to_string())?;
+            let (thermal, ac) = request.solve(|_, _, _, _| true)?;
+            return serde_json::to_vec(&ThermalReport {
+                thermal: &thermal,
+                ac: &ac,
+            })
+            .map_err(|e| e.to_string());
         }
         if v["schema"] == "wl.ac-foil.v1" {
             let request: ac::Input = serde_json::from_value(v).map_err(|e| e.to_string())?;

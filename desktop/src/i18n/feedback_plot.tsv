@@ -1,0 +1,16 @@
+匝差 {} K	Turn Δ {} K
+场差 {} K	Field Δ {} K
+逐匝残差 {} K	Turn residual   {} K
+温度场变化 {} K	Field change   {} K
+限值 {} K	Tol. {} K
+匝差 K	Turn Δ (K)
+场差 K	Field Δ (K)
+热点 °C	Peak (°C)
+第 {} 匝	Turn {}
+首轮 {} °C	First {} °C
+第 {} 轮 {} °C	Step {}   {} °C
+首轮均温 {} °C	First mean   {} °C
+第 {} 轮均温 {} °C	Step {} mean   {} °C
+匝差是逐匝均温与本轮电磁计算输入温度的最大绝对差。场差是相邻两轮温度场的最大节点温差，首轮相对环境温度。两者均应达到绿色区域。	Turn Δ is the largest absolute difference between a turn mean and its AC input temperature. Field Δ is the largest nodal change since the previous iteration or ambient at the first step. Both must reach the green band.
+对照首轮和所选轮的逐匝平均温度。P、S 分别为原、副边匝号，# 为全局匝号。悬停查看各匝温度和铜损，默认显示均温最高的匝。	Compare mean turn temperatures from the first and selected iterations. P and S count primary and secondary turns. # gives the global index. Hover to inspect a turn and its copper loss. The hottest mean is selected by default.
+横轴为稳态求解迭代步。悬停预览，点击选定，再次点击恢复末轮。	The horizontal axis counts steady-state iterations. Hover to preview a step. Click to select it and click again to return to the final step.

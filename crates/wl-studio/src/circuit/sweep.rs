@@ -1,10 +1,11 @@
 //! SPS operating points for one fixed transformer and one wired DAB.
 //! A linear, magnetostatic leakage solve is common to the entire grid.
 use super::{referred_series, topology, Result};
+use crate::ac;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::FRAC_PI_2;
 use wl_physics::Dab;
-use wl_solver::dab::{self, Target};
+use wl_solver::dab::{self, impedance, Target};
 
 pub const MAX_AXIS: usize = 24;
 pub const MAX_POINTS: usize = 4096;
@@ -66,6 +67,10 @@ pub struct Input {
     pub demand: Vec<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub charge: Option<Charge>,
+    /// Optional foil comparison. The original SPS and ZVS fields remain
+    /// the fixed-parameter baseline in both schemas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foil: Option<ac::Settings>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -81,6 +86,10 @@ pub struct Output {
     pub peak_limit_a: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub charge: Option<Charge>,
+    /// Optional foil comparison. The original SPS and ZVS fields remain
+    /// the fixed-parameter baseline in both schemas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foil: Option<ac::Settings>,
     /// Input order is preserved, with demand varying fastest.
     pub rows: Vec<Row>,
 }
@@ -103,6 +112,52 @@ pub struct Row {
     /// Independent of the peak-current status. Missing on unsolved rows.
     #[serde(default)]
     pub zvs: Option<Zvs>,
+    /// If the foil study was requested, None means its power target was
+    /// unreachable, regardless of the status of the fixed-parameter model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foil: Option<FoilPoint>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FoilPoint {
+    pub phase_deg: f64,
+    pub peak_a: f64,
+    pub rms_a: f64,
+    pub copper_w: f64,
+    pub external_w: f64,
+    pub pin_w: f64,
+    pub pout_w: f64,
+    pub balance_w: f64,
+    pub peak_limit_sensitive: bool,
+}
+
+impl FoilPoint {
+    fn solve(
+        external: Dab,
+        branches: &[impedance::Branch],
+        target_w: f64,
+        limit_a: f64,
+    ) -> Result<Option<Self>> {
+        let Some(p) =
+            impedance::for_power(external, branches, target_w).map_err(|e| e.to_string())?
+        else {
+            return Ok(None);
+        };
+        let peak_limit_sensitive =
+            ac::peak_limit_sensitive(external, branches, target_w, limit_a, p.peak_a)?;
+        Ok(Some(Self {
+            phase_deg: p.phase_rad.to_degrees(),
+            peak_a: p.peak_a,
+            rms_a: p.rms_a,
+            copper_w: p.copper_w,
+            external_w: p.external_w,
+            pin_w: p.pin_w,
+            pout_w: p.pout_w,
+            balance_w: p.balance_w,
+            peak_limit_sensitive,
+        }))
+    }
 }
 
 fn axis(values: &[f64], name: &str, low: f64, high: f64) -> Result<()> {
@@ -134,6 +189,12 @@ impl Input {
         let graph = &self.circuit.graph;
         if !graph.is_dab() {
             return Err("工况扫描需要 DAB 电路".into());
+        }
+        if let Some(foil) = self.foil {
+            foil.check()?;
+            if graph.manual_phase || !foil.coupled || !foil.dab {
+                return Err("铜箔扫描需要目标功率模式与频变阻抗耦合".into());
+            }
         }
         axis(&self.vin_v, "输入电压 (V)", 1., 1e6)?;
         axis(&self.vout_v, "输出电压 (V)", 0.001, 1e6)?;
@@ -175,17 +236,40 @@ impl Input {
     /// The callback receives (completed, total). It can cancel before either
     /// FEM mesh (completed = 0) or after any row, without a partial export.
     pub fn solve(&self, mut progress: impl FnMut(usize, usize) -> bool) -> Result<Output> {
+        self.solve_with_stage(|done, total, _| progress(done, total))
+    }
+
+    /// The third argument reports the one-based index of the current AC
+    /// frequency, or zero while computing static leakage and circuit rows.
+    pub fn solve_with_stage(
+        &self,
+        mut progress: impl FnMut(usize, usize, usize) -> bool,
+    ) -> Result<Output> {
         let (total, primary, secondary) = self.prepare()?;
-        let model = self.circuit.transformer(&mut |_| progress(0, total))?;
+        let model = self.circuit.transformer(&mut |_| progress(0, total, 0))?;
         let op = model.operating_point.ok_or("缺少 DAB 工程工况")?;
         let (series_uh, resistance_mohm) =
             referred_series(primary, secondary, model.ratio, model.leakage_uh)?;
+        // Winding impedance is linear at a fixed geometry, temperature and
+        // frequency. Keep only the branches, never the individual FEM grids.
+        let mut bands = Vec::new();
+        let (external_uh, _) = referred_series(primary, secondary, model.ratio, 0.)?;
+        if let Some(settings) = self.foil {
+            for (n, &khz) in self.frequency_khz.iter().enumerate() {
+                bands.push(ac::sweep_branches(
+                    &self.circuit.window,
+                    settings,
+                    khz * 1e3,
+                    || progress(0, total, n + 1),
+                )?);
+            }
+        }
         let manual_phase = self.circuit.graph.manual_phase;
         let mut rows = Vec::with_capacity(total);
         for &vin_v in &self.vin_v {
             for &vout_v in &self.vout_v {
                 let charge = self.charge.map(|q| q.at_buses(vin_v, vout_v));
-                for &frequency_khz in &self.frequency_khz {
+                for (f, &frequency_khz) in self.frequency_khz.iter().enumerate() {
                     let c = Dab {
                         vin_v,
                         vout_v,
@@ -213,7 +297,20 @@ impl Input {
                             }
                             Target::Solved(p) => ("PASS", Some(p)),
                         };
+                        let foil = match bands.get(f) {
+                            Some(branches) => FoilPoint::solve(
+                                Dab {
+                                    series_h: external_uh * 1e-6,
+                                    ..c
+                                },
+                                branches,
+                                demand * 1e3,
+                                op.peak_limit_a,
+                            )?,
+                            None => None,
+                        };
                         rows.push(Row {
+                            foil,
                             vin_v,
                             vout_v,
                             frequency_khz,
@@ -232,7 +329,7 @@ impl Input {
                                 .map_err(|e| format!("工况 {} 换流检查失败，{e}", rows.len() + 1))?
                                 .map(Zvs::from),
                         });
-                        if !progress(rows.len(), total) {
+                        if !progress(rows.len(), total, 0) {
                             return Err("求解已取消".into());
                         }
                     }
@@ -240,7 +337,13 @@ impl Input {
             }
         }
         Ok(Output {
-            schema: "wl.dab-sweep-results.v1".into(),
+            schema: if self.foil.is_some() {
+                "wl.dab-sweep-results.v2"
+            } else {
+                "wl.dab-sweep-results.v1"
+            }
+            .into(),
+            foil: self.foil,
             source: "simulation".into(),
             manual_phase,
             ratio: model.ratio,

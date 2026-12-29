@@ -1,0 +1,39 @@
+热响应	Thermal trace
+瞬态热仿真	Transient heat
+按秒推进温度场。初段按设定比例加载，随后使用目标功率或正弦电流。	Advance in seconds. Apply the initial load first, then the target power or sinusoidal current.
+时间与负载	Time and load
+步长	Time step
+总步数	Total steps
+初段步数	Initial steps
+初段功率	Initial power
+初段电流	Initial RMS
+切至 100%	Full load at
+总时长	Duration
+体积热容    MJ/(m³·K)	Heat capacity    MJ/(m³·K)
+铜箔热容	Copper
+绝缘区热容	Insulation
+初段步数设为 0 可从环境温度直接加载至 100%。每步重算电磁场，示例热容未经标定。	Set initial steps to 0 for full load from ambient. Each step solves the AC field. Heat capacities are examples.
+所选时间步	Selected time step
+仿真时刻	Simulated time
+负载比例	Load
+瞬态能量平衡	Transient energy balance
+相对环境储能	Stored heat
+瞬态 CSV	Time CSV
+逐匝时序 CSV	Turns CSV
+步内收敛	Within-step convergence
+温度场可回放各步。电磁场、工作点和损耗 CSV 仅对应末步。未计铁损及端部传热。	Replay the steps in Temperature. AC fields, DAB point and Loss CSV show the last step. Core heat and end turns are excluded.
+暂停回放	Pause
+回放热场	Play maps
+瞬态步长须在 0.001 至 86400 s 之间，总步数须在 1 至 120 之间	Use 1 to 120 steps of 0.001 to 86400 s.
+初段步数须小于总步数，初段负载须在 1% 至 200% 之间	Use fewer initial steps than total steps and an initial load of 1% to 200%.
+体积热容须在 0.001 至 100 MJ/(m³·K) 之间	Volumetric heat capacity must be 0.001 to 100 MJ/(m³·K).
+瞬态温度场或储能数据无效	Invalid temperature field or stored energy.
+瞬态场数据超出预算，请减少步数或降低网格精度	Transient fields exceed the memory budget. Reduce steps or mesh resolution.
+请提供 DAB 目标功率	Specify the DAB target power.
+瞬态热仿真需要开启逐匝电热反馈	Enable turn feedback for transient heat.
+请先完成瞬态热仿真	Solve transient heat first.
+请使用瞬态 CSV 或逐匝时序 CSV	Use Time CSV or Turns CSV.
+时间步 {} / {}    ·    {:.3} s    ·    迭代 {}	Step {} / {}    ·    {:.3} s    ·    Iteration {}
+瞬态 {} 步    ·    末步 {:.3} s	{} time steps    ·    End {:.3} s
+热响应    ·    已完成时间步预览	Thermal trace    ·    Completed time steps
+末步损耗 CSV	Final loss CSV

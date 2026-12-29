@@ -1,0 +1,26 @@
+局部铁损	Core loss
+局部铁损 CSV	Core loss CSV
+按局部磁密发热	Use local flux density
+按磁芯 FEM 每个三角形的峰值磁密计算铁损，并映射到热框。仅支持无气隙圆角矩形，局部磁密须在 15 至 60 mT 之间。	Compute N87 loss from peak flux density in each triangle and project it onto the thermal frame. Use an ungapped rounded rectangle with all local values in 15–60 mT.
+几何和网格取自磁件设计。气隙、环形或单元磁密越界时停止估算。	Geometry and mesh come from Magnetics. Gaps, toroids or out-of-range elements stop this estimate.
+局部铁损与磁芯几何必须同时提供	Supply core geometry and enable local core loss together.
+局部铁损目前仅支持无气隙圆角矩形磁芯	Local core loss requires an ungapped rounded rectangular core.
+磁芯场与等效热框网格不匹配，无法映射铁损	Cannot map core loss onto the equivalent thermal mesh. Check both meshes.
+局部铁损积分与热框发热功率不一致	The local core loss and projected heat are inconsistent.
+局部磁密为 {min:.3} 至 {max:.3} mT，超出铁损模型的 15 至 60 mT 范围	Local flux spans {min:.3} to {max:.3} mT, outside the 15–60 mT core loss model.
+请先计算局部铁损	Solve with local flux density enabled first.
+铁损分布	Core loss distribution
+铁损积分	Integrated loss
+参考铁损	Uniform reference
+相对参考值	Change from reference
+平均磁密	Nominal flux density
+最低局部磁密	Min. local B
+最高局部磁密	Max. local B
+热框温度对照	Thermal frame temperatures
+最强热源单元中心	Peak source cell centre
+磁场与热场	Magnetic and thermal meshes
+三角形数	Triangles
+映射系数	Projection factor
+映射功率差	Power mismatch
+按各三角形峰值磁密估算 N87 近室温比损耗。铁损随空间变化，在本次负载阶跃中保持不变。	N87 specific loss uses each triangle’s peak flux near room temperature. The spatial loss map stays fixed as the load changes.
+参考铁损按均匀磁密计算。映射到等体积热框时，按重叠面积平均后整体校正，保持积分功率。	The reference assumes uniform flux density. Projection to the equal-volume frame uses area-weighted averages and one correction to conserve total power.

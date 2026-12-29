@@ -43,6 +43,8 @@ struct Edit {
     design: Design,
     graph: wl_studio::circuit::Graph,
     ac: wl_studio::ac::Settings,
+    thermal: Option<wl_studio::thermal::Settings>,
+    heat: Option<wl_studio::ac::HeatRequest>,
     sweep_settings: operating::Settings,
     measurement: Option<wl_studio::circuit::measurement::Settings>,
 }
@@ -162,6 +164,8 @@ impl Studio {
     fn dirty(&self) -> bool {
         self.doc.design != self.saved.design
             || self.doc.ac != self.saved.ac
+            || self.doc.thermal != self.saved.thermal
+            || self.doc.heat != self.saved.heat
             || self.doc.sweep_settings != self.saved.sweep_settings
             || self.doc.measurement != self.saved.measurement
             || self.doc.circuit != self.saved.circuit
@@ -228,7 +232,8 @@ impl Studio {
                     }
                 }
             }
-            AcInput | AcResults | AcCsv => match self.ac_export(action) {
+            AcInput | AcResults | AcCsv | ThermalCsv | HeatCsv | FeedbackCsv | TransientCsv
+            | LocalLossCsv | MaterialsCsv | TimeTurnsCsv => match self.ac_export(action) {
                 Ok(bytes) => bytes,
                 Err(e) => {
                     self.fail(e);
@@ -419,7 +424,8 @@ impl Studio {
                     self.start_ac(ctx);
                 }
             }
-            AcInput | AcCsv | AcResults => {
+            AcInput | AcCsv | AcResults | ThermalCsv | HeatCsv | FeedbackCsv | TransientCsv
+            | LocalLossCsv | MaterialsCsv | TimeTurnsCsv => {
                 self.browser = Some(Browser::new(action, self.path.as_deref()))
             }
             Tasks => self.open_tasks(false),
@@ -562,6 +568,8 @@ impl Studio {
             design: self.doc.design,
             graph: self.doc.circuit.clone(),
             ac: self.doc.ac,
+            thermal: self.doc.thermal,
+            heat: self.doc.heat,
             sweep_settings: self.doc.sweep_settings.clone(),
             measurement: self.doc.measurement,
         }
@@ -570,6 +578,8 @@ impl Studio {
         self.before_drag = None;
         self.doc.design = edit.design;
         self.doc.ac = edit.ac;
+        self.doc.thermal = edit.thermal;
+        self.doc.heat = edit.heat;
         self.doc.sweep_settings = edit.sweep_settings;
         self.doc.measurement = edit.measurement;
         self.doc.circuit = edit.graph;
@@ -751,7 +761,7 @@ impl Studio {
                 ui.label(crate::i18n::tr("在「磁件设计 → 绕组设计器」调整层序，拖动截面第二层及后续层可改变公共间距。单击属性值输入数值，或左右拖动微调。"));
                 ui.label(crate::i18n::tr("按 F5 可查看求解各阶段用时及残差曲线。点击右上角的求解编号可再次查看。分析 → 设为基准可记录方案 A，修改参数后再次求解，进入方案对比查看差值。"));
                 ui.label(crate::i18n::tr("在「仿真 → 求解任务」查看本工程最近的磁件求解记录。过程回放可逐步检查网格与磁场，点击收敛曲线可定位迭代步。空格播放或暂停，方向键单步，Esc 返回。"));
-                ui.label(crate::i18n::tr("「交流铜损」用逐匝铜箔模型计算正弦或 DAB 谐波下的损耗。按 F5 复算。目标功率模式计入电路外接阻抗，手动移相时使用参考工况。铜损未回馈 DAB，不含端部和温升。"));
+                ui.label(crate::i18n::tr("「交流铜损」用逐匝铜箔模型计算正弦或 DAB 谐波下的损耗。按 F5 复算。目标功率模式计入电路外接阻抗，手动移相时使用参考工况。「频变阻抗耦合」重算 DAB 工作点。「电热迭代」估算绕组和磁芯的稳态平均温度，热阻默认值仅作示例。「二维温度场」按四边换热估算铜箔热点。勾选「逐匝电热反馈」可按各匝均温重算交流场，替代双节点热网络。开启「瞬态热仿真」可查看负载阶跃下的温升并回放温度场。"));
                 ui.label(crate::i18n::tr("窗口漏感模型采用矩形边界和均匀电流层。磁芯截面按 N87 无磁滞曲线独立求解，未反馈至 DAB。环形仅显示磁芯。N97 仅供查表。"));
                 ui.label(crate::i18n::tr("Ctrl / Cmd 配合 N、O、S、Shift+S、Z、K 可新建、打开、保存、另存为、撤销与搜索。"));
                 if ui.button(crate::i18n::tr("关闭")).clicked(){ui.close();}

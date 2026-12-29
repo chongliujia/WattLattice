@@ -1,0 +1,10 @@
+原边带限峰值 (A)	Band-limited primary peak (A)
+窗口铜损 (W)	Window copper loss (W)
+限值 {} A	Limit {} A
+目标 {} kW	Target {} kW
+带限判定	Band check
+超限 · 阶次跨限	Over · sensitive
+限内 · 阶次跨限	Within · sensitive
+此切片没有可达的目标功率	No power target is reachable in this slice
+频变阻抗模型无法达到该目标功率。	The impedance model cannot reach this target.
+比较各谐波截断阶次的峰值。菱形表示改变阶次后超限判断会发生变化。	Compare peaks at different harmonic cutoffs. A diamond marks a change in the limit check.

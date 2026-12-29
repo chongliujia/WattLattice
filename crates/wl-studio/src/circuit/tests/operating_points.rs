@@ -10,6 +10,7 @@ fn case() -> sweep::Input {
         frequency_khz: vec![50.],
         demand: vec![100., 120., 180.],
         charge: None,
+        foil: None,
     }
 }
 
@@ -278,4 +279,83 @@ fn charge_parameters_must_be_positive_and_fit_the_fastest_frequency() {
         ..q
     });
     assert_eq!(req.validate(), Ok(9));
+}
+
+#[test]
+fn foil_grid_reuses_each_frequency_and_preserves_the_baseline() {
+    let mut req = case();
+    // Keep the mesh small while exercising a nonzero external L and R.
+    req.circuit.window["width_mm"] = json!(2.);
+    req.circuit.window["height_mm"] = json!(2.);
+    req.circuit.window["mesh_mm"] = json!(0.1);
+    for (i, n) in [1, -1].iter().enumerate() {
+        req.circuit.window["layers"][i] =
+            json!({"turns":n,"gap_before_mm":0.2,"thickness_mm":0.3,"height_mm":2.,"bottom_mm":0.});
+    }
+    req.circuit.graph.parts[2].value = 5.;
+    req.circuit.graph.parts[3].value = 12.;
+    req.vout_v = vec![800., 740.];
+    req.frequency_khz = vec![35., 50.];
+    req.demand = vec![40., 90., 1000.];
+    let fixed = req.solve(|_, _| true).unwrap();
+    let settings = crate::ac::Settings {
+        coupled: true,
+        resolution: 2,
+        ..Default::default()
+    };
+    req.foil = Some(settings);
+    let mut stages = vec![];
+    let out = req
+        .solve_with_stage(|_, _, field| {
+            if field > 0 && stages.last() != Some(&field) {
+                stages.push(field);
+            }
+            true
+        })
+        .unwrap();
+    assert_eq!(stages, [1, 2]);
+    assert_eq!(out.schema, "wl.dab-sweep-results.v2");
+    assert_eq!(out.rows.len(), 12);
+    let replay = crate::evaluate(&serde_json::to_vec(&req).unwrap());
+    assert_eq!(out, serde_json::from_slice(&replay).unwrap());
+    for (row, base) in out.rows.iter().zip(&fixed.rows) {
+        let mut without_foil = row.clone();
+        without_foil.foil = None;
+        assert_eq!(&without_foil, base);
+        if row.demand == 1000. {
+            assert!(row.foil.is_none());
+            continue;
+        }
+        let p = row.foil.unwrap();
+        close(p.pout_w, row.demand * 1e3);
+        close(p.external_w, p.rms_a.powi(2) * 0.012);
+        close(p.pin_w - p.pout_w, p.copper_w + p.external_w);
+    }
+    let mut window = req.circuit.window.clone();
+    window["dab"]["vout_v"] = json!(800.);
+    window["dab"]["target_w"] = json!(40_000.);
+    window["dab"]["frequency_hz"] = json!(35000.);
+    window["dab"]["external_uh"] = json!(5.);
+    window["dab"]["resistance_mohm"] = json!(12.);
+    let one = crate::ac::Input {
+        schema: "wl.ac-foil.v1".into(),
+        core: None,
+        heat: None,
+        window,
+        settings,
+    }
+    .solve(|_, _| true)
+    .unwrap();
+    let p = out.rows[0].foil.unwrap();
+    close(one.loss_w, p.copper_w);
+    close(one.coupled.unwrap().peak_a, p.peak_a);
+    assert_eq!(
+        req.solve_with_stage(|_, _, field| field != 2).unwrap_err(),
+        "求解已取消"
+    );
+    req.circuit.graph.manual_phase = true;
+    assert!(req.validate().is_err());
+    req.circuit.graph.manual_phase = false;
+    req.foil.as_mut().unwrap().coupled = false;
+    assert!(req.validate().is_err());
 }

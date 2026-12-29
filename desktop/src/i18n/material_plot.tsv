@@ -1,0 +1,11 @@
+窗口填充	Window fill
+匝间绝缘	Turn insulation
+层间绝缘	Layer insulation
+材料区	Material
+面积 mm²	Area (mm²)
+面积占比	Area share
+沿 x 放大	x detail
+点击固定剖面	Click map to pin
+剖面已固定	Section pinned
+点击截面固定探针，再次点击解除。下图沿 x 展开所选位置附近的材料，宽度按实际比例绘制。	Click the map to pin the probe. Click again to release it. The strip below enlarges the nearby materials along x, with widths to scale.
+截面面积按各单元的真实尺寸求和。ρc 表示材料体积热容。	Area is the sum of the physical cell areas in the section. ρc is volumetric heat capacity.

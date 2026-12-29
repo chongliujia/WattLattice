@@ -1,0 +1,12 @@
+稳态热流	Steady-state heat flow
+热源合计 {} W	Heat sources   {} W
+迭代步	Step
+第 {} 次迭代	Iteration {}
+绕组 °C	Winding (°C)
+磁芯 °C	Core (°C)
+温差残差 K	Residual (K)
+绕组  {} °C	Winding  {} °C
+磁芯  {} °C	Core  {} °C
+曲线按求解迭代步排列，不表示升温过程。上图保持稳态解。	Each step is a solver iteration. The curve does not represent heating over time. Heat flows above show the final solution.
+热流箭头由高温指向低温。热阻的单位为毫开尔文每瓦。	Arrows show heat flow from hot to cold. Thermal resistance is in millikelvin per watt.
+温差残差为热网络预测的绕组温度减去该步交流场采用的铜温。	Residual equals the winding temperature predicted by the thermal network minus the copper temperature used in this AC solve.

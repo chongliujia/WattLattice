@@ -1,0 +1,8 @@
+频变阻抗（带限）	AC FEM (band-limited)
+恒参基准（时域）	Fixed R/L (time domain)
+恒参工作点无可用解	No fixed R/L solution
+差异包含谐波截断误差	Differences include harmonic truncation error
+带限峰值仅代表所选谐波	Peak covers only the retained harmonics
+电流相角 (°)	I angle (°)
+绕组阻抗折算至原边，不含外接电阻和电感。电流相角以原边桥上升沿为正弦零点。	Primary-referred winding impedance excludes external R and L. Current phase uses the primary bridge rising edge as the sine reference.
+本阶占总铜损的 {:.2}%	{:.2}% of winding loss

@@ -26,7 +26,7 @@ impl Default for Geometry {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
     pub schema: String,
@@ -176,7 +176,7 @@ impl Input {
             })
         })
     }
-    fn solve_observed(
+    pub(crate) fn solve_observed(
         &self,
         observe: impl FnMut(core::Iterate<'_>) -> bool,
     ) -> Result<Output, String> {

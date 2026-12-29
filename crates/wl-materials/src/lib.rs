@@ -53,6 +53,13 @@ fn n87_wkg(f_hz: f64, peak_mt: f64) -> f64 {
     8.13979798102726e-6 * f_hz.powf(1.72243554136948) * (peak_mt * 1e-3).powf(2.09754521642878)
 }
 
+/// Near-room N87 screening range for symmetric triangular flux.
+/// Evaluate the measured fit only in the same range as the core report.
+pub fn n87_specific_w_kg(f_hz: f64, peak_mt: f64) -> Option<f64> {
+    ((10_000.0..=200_000.0).contains(&f_hz) && (15.0..=60.0).contains(&peak_mt))
+        .then(|| n87_wkg(f_hz, peak_mt))
+}
+
 fn inverse(curve: &[(f64, f64)], b: f64) -> Option<f64> {
     let pair = curve.windows(2).find(|p| p[0].1 <= b && b <= p[1].1)?;
     let (x, y) = pair[0];
@@ -100,8 +107,7 @@ pub fn evaluate(input: &Input) -> Result<Report, String> {
                     (b, n87_wkg(input.frequency_hz, b))
                 })
                 .collect();
-            if (15.0..=60.0).contains(&peak_mt) {
-                let wkg = n87_wkg(input.frequency_hz, peak_mt);
+            if let Some(wkg) = n87_specific_w_kg(input.frequency_hz, peak_mt) {
                 r.specific_w_kg = Some(wkg);
                 r.loss_w = Some(wkg * input.mass_kg);
                 r.status = "ESTIMATE";

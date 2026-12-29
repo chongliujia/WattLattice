@@ -1,4 +1,5 @@
 //! Project-specific DAB sweeps. The magnetic benchmark uses a separate fixed dataset.
+mod foil;
 mod plot;
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,8 @@ type Axes = [String; 4];
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    foil: bool,
     power: Option<Axes>,
     phase: Option<Axes>,
     /// Per-switch Cq on each bridge in pF, then dead time in ns. Preserve
@@ -38,7 +41,7 @@ pub struct Settings {
 }
 impl Settings {
     pub fn empty(&self) -> bool {
-        self.power.is_none() && self.phase.is_none() && self.charge.is_none()
+        !self.foil && self.power.is_none() && self.phase.is_none() && self.charge.is_none()
     }
     fn charge(&self) -> Result<Option<Charge>, String> {
         let Some(values) = &self.charge else {
@@ -158,7 +161,22 @@ fn request(doc: &Project) -> Result<Input, String> {
     let phase = doc.circuit.manual_phase;
     let a = doc.sweep_settings.axes(doc);
     let n = names(phase);
+    let foil = if doc.sweep_settings.foil && !phase {
+        let w = doc.design.winding;
+        use wl_studio::winding::Conductor;
+        if w.primary != Conductor::Foil || w.secondary != Conductor::Foil {
+            return Err("铜损扫描要求原副边均为铜箔".into());
+        }
+        Some(wl_studio::ac::Settings {
+            dab: true,
+            coupled: true,
+            ..doc.ac
+        })
+    } else {
+        None
+    };
     let input = Input {
+        foil,
         schema: "wl.dab-sweep.v1".into(),
         circuit: crate::circuit::request(doc),
         vin_v: parse(&a[0], n[0])?,
@@ -177,25 +195,30 @@ fn count(input: &Input) -> usize {
 fn csv(output: &Output) -> Vec<u8> {
     let mut text = String::from(concat!(
         "schema,source,mode,vin_v,vout_v,frequency_khz,target_kw,requested_phase_deg,ratio,leakage_uh,series_uh,resistance_mohm,peak_limit_a,status,phase_deg,peak_a,margin_a,rms_a,pout_w,pin_w,p90_w,",
-        "primary_pf,secondary_pf,dead_ns,zvs_primary_a,zvs_secondary_a,zvs_primary_min_a,zvs_secondary_min_a,zvs_primary_ok,zvs_secondary_ok,zvs_overlap\n"
+        "primary_pf,secondary_pf,dead_ns,zvs_primary_a,zvs_secondary_a,zvs_primary_min_a,zvs_secondary_min_a,zvs_primary_ok,zvs_secondary_ok,zvs_overlap"
     ));
+    if output.foil.is_some() {
+        text.push_str(",temperature_c,max_order,foil_status,foil_phase_deg,foil_peak_a,foil_rms_a,foil_copper_w,foil_pin_w,foil_pout_w,foil_external_w,foil_balance_w,peak_limit_sensitive");
+    }
+    text.push('\n');
     let optional = |v: Option<f64>| v.map(|x| x.to_string()).unwrap_or_default();
     let params = output.charge.map_or_else(
         || ",,".into(),
         |q| format!("{},{},{}", q.primary_pf, q.secondary_pf, q.dead_ns),
     );
+    let schema = &output.schema;
     for r in &output.rows {
         let (mode, kw, phase) = if output.manual_phase {
             ("PHASE", None, Some(r.demand))
         } else {
             ("POWER", Some(r.demand), None)
         };
-        write!(text,"wl.dab-sweep-results.v1,simulation,{mode},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{params},",
+        write!(text,"{schema},simulation,{mode},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{params},",
             r.vin_v,r.vout_v,r.frequency_khz,optional(kw),optional(phase),output.ratio,output.leakage_uh,output.series_uh,output.resistance_mohm,
             output.peak_limit_a,r.status,optional(r.phase_deg),optional(r.peak_a),optional(r.peak_a.map(|a|output.peak_limit_a-a)),
             optional(r.rms_a),optional(r.pout_w),optional(r.pin_w),r.p90_w).unwrap();
         if let Some(z) = r.zvs {
-            writeln!(
+            write!(
                 text,
                 "{},{},{},{},{},{},{}",
                 z.primary_a,
@@ -208,8 +231,35 @@ fn csv(output: &Output) -> Vec<u8> {
             )
             .unwrap();
         } else {
-            text.push_str(",,,,,,\n");
+            text.push_str(",,,,,,");
         }
+        if let Some(foil) = output.foil {
+            write!(text, ",{},{},", foil.temperature_c, foil.max_order).unwrap();
+            if let Some(p) = r.foil {
+                let status = if p.peak_a > output.peak_limit_a {
+                    "BAND_PEAK_LIMIT"
+                } else {
+                    "BAND_LIMITED"
+                };
+                write!(
+                    text,
+                    "{status},{},{},{},{},{},{},{},{},{}",
+                    p.phase_deg,
+                    p.peak_a,
+                    p.rms_a,
+                    p.copper_w,
+                    p.pin_w,
+                    p.pout_w,
+                    p.external_w,
+                    p.balance_w,
+                    p.peak_limit_sensitive
+                )
+                .unwrap();
+            } else {
+                text.push_str("UNREACHABLE,,,,,,,,,");
+            }
+        }
+        text.push('\n');
     }
     text.into_bytes()
 }
@@ -217,6 +267,7 @@ fn csv(output: &Output) -> Vec<u8> {
 struct Worker {
     cancel: Arc<AtomicBool>,
     done: Arc<AtomicUsize>,
+    field: Arc<AtomicUsize>,
     receive: mpsc::Receiver<Result<Output, String>>,
     start: Instant,
 }
@@ -234,6 +285,7 @@ pub struct Panel {
     duration: Duration,
     error: String,
     view: View,
+    from_ac: bool,
     note: Option<(String, Instant)>,
 }
 #[derive(Default)]
@@ -243,6 +295,7 @@ struct View {
     filter: usize,
     margin: bool,
     zvs: bool,
+    foil: bool,
     // Comparing against the polarity model should not force retyping Cq.
     last_charge: [String; 3],
     locate: bool,
@@ -314,11 +367,19 @@ impl Panel {
             nearest(&i.frequency_khz, f),
             nearest(&i.demand, d),
         );
+        if i.foil.is_none() {
+            self.view.foil = false;
+        } else if self.input.as_ref().is_none_or(|prev| prev.foil.is_none()) {
+            self.view.foil = true;
+            self.view.zvs = false;
+        }
         self.input = Some(i.clone());
         let (tx, receive) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let done = Arc::new(AtomicUsize::new(0));
+        let field = Arc::new(AtomicUsize::new(0));
         self.worker = Some(Worker {
+            field: field.clone(),
             cancel: cancel.clone(),
             done: done.clone(),
             receive,
@@ -326,7 +387,8 @@ impl Panel {
         });
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let outcome = i.solve(|n, _| {
+            let outcome = i.solve_with_stage(|n, _, freq| {
+                field.store(freq, Ordering::Relaxed);
                 done.store(n, Ordering::Relaxed);
                 !cancel.load(Ordering::Relaxed)
             });
@@ -354,7 +416,17 @@ impl Panel {
 }
 
 impl Studio {
+    pub(super) fn open_foil_sweep(&mut self, ctx: &Context) {
+        let old = self.edit();
+        self.doc.sweep_settings.foil = true;
+        self.record_edit(old, false);
+        self.operating.view.foil = true;
+        self.operating.view.zvs = false;
+        self.perform(Operating, ctx);
+        self.operating.from_ac = true;
+    }
     pub fn open_operating(&mut self, ctx: &Context) {
+        self.operating.from_ac = false;
         self.doc.operating_view = true;
         self.circuit.canvas.cancel();
         self.error.clear();
@@ -394,7 +466,11 @@ impl Studio {
             .current(&i)
             .and_then(|o| o.rows.get(self.operating.view.selected))
             .ok_or("工况已更改，请重新扫描")?;
-        if r.phase_deg.is_none() {
+        let foil = self.operating.view.foil && i.foil.is_some();
+        if foil && r.foil.is_none() {
+            return Err("此功率在所选谐波下不可达".into());
+        }
+        if !foil && r.phase_deg.is_none() {
             return Err("未找到可用移相角，无法应用到电路".into());
         }
         let old = self.edit();
@@ -412,9 +488,23 @@ impl Studio {
             } else {
                 d.kw = r.demand;
             }
-            self.record_edit(old, false);
         }
-        self.perform(Circuit, ctx);
+        if foil {
+            self.doc.ac.dab = true;
+            self.doc.ac.coupled = true;
+            // The grid uses the fixed copper temperature from the AC settings.
+            self.doc.thermal = None;
+            if let Some(field) = &mut self.doc.heat {
+                field.feedback = false;
+                field.transient = None;
+                field.assembly = None;
+            }
+        }
+        self.record_edit(old, false);
+        self.perform(if foil { AcLoss } else { Circuit }, ctx);
+        if foil && !self.ac.running() && self.ac.current(&self.doc).is_none() {
+            self.start_ac(ctx);
+        }
         Ok(())
     }
 }

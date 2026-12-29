@@ -1,0 +1,38 @@
+电热迭代	Thermal feedback
+热平衡	Heat balance
+查看场图	View fields
+电热迭代需要开启频变阻抗耦合	Enable impedance feedback for thermal iteration.
+电热迭代 CSV	Iteration CSV
+请先完成电热迭代	Solve the thermal study first.
+热迭代 {}    ·    {:.2} °C    ·    H{order}    ·    {res} / δ	Thermal iteration {}    ·    {:.2} °C    ·    H{order}    ·    {res} / δ
+迭代铜温	Solved copper temp.
+热平衡    ·    {} 次迭代	Heat balance in {} iterations
+根据绕组温度反复求解交流场和 DAB 电流。启用时同时开启频变阻抗耦合。	Recompute the AC field and DAB current at each winding temperature. This also enables impedance feedback.
+稳态热网络	Thermal resistances
+环境温度	Ambient
+绕组至环境	Winding to air
+磁芯至环境	Core to air
+绕组与磁芯	Winding to core
+默认热阻仅作示例，请按实际散热条件修改。1 mK/W = 0.001 K/W。	Example values only. Adjust for your cooling setup. 1 mK/W = 0.001 K/W.
+稳态平均温度	Steady-state mean temperatures
+绕组温升	Winding rise
+磁芯温升	Core rise
+损耗与散热	Losses and cooling
+环境温度下	At ambient
+稳态值	Steady
+均匀电流损耗按该步各匝有效值和直流电阻计算，其余为附加铜损。两列使用相同激励设置。	Uniform loss uses RMS current and DC resistance per turn. Extra loss is the remainder. Both columns use the same excitation settings.
+N87 参考铁损	N87 reference loss
+峰值磁密	Peak flux density
+总散热	Heat to ambient
+热平衡残差	Heat residual
+铁损固定采用 N87 近室温估算。仅含窗口直段铜损，不含端部和外接电阻发热。节点平均温度不能代表热点。	N87 loss is fixed at its near-room estimate. Winding loss excludes end turns and external resistors. Node averages cannot predict hot spots.
+环境温度须在 0 至 180 °C 之间且低于 180 °C	Ambient temperature must be at least 0 °C and below 180 °C.
+热阻须为有限正数	Thermal resistance must be positive and finite.
+未知电磁热算例版本	Unknown electrothermal input version.
+电磁热求解需要 DAB 频变阻抗耦合	Thermal feedback requires DAB impedance feedback.
+电磁热求解需要有效的变压器窗口与 DAB 工况	Provide a valid transformer window and a DAB operating point.
+仅支持 N87，且铁损模型要求 10 至 200 kHz、15 至 60 mT	Use N87 at 10–200 kHz with peak flux density of 15–60 mT.
+磁芯尺寸或激励无效	Invalid core dimensions or excitation.
+热网络超出数值范围	Thermal network exceeds numerical range.
+铜温在 180 °C 以内未找到热平衡，请复核散热条件	No balance up to 180 °C copper temperature. Check cooling.
+电磁热迭代未收敛	Thermal iteration did not converge.
