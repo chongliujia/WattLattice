@@ -128,6 +128,10 @@ jobs:
           python tools/check_assembly.py runs/assembly-ui --compare runs/assembly-study --bundle --engine target/release/wl-engine
           xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/local-ui fixtures/ac/local-loss.wlproj
           python tools/check_local_loss.py runs/local-ui --compare runs/local-study --engine target/release/wl-engine --bundle
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/fringing-ui fixtures/ac/fringing.wlproj
+          python tools/check_fringing.py runs/fringing-ui --engine target/release/wl-engine --sensitivity --bundle runs/WattLattice-fringing.zip
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/loaded-gap-ui fixtures/ac/loaded-gap.wlproj
+          python tools/check_loaded_gap.py runs/loaded-gap-ui --engine target/release/wl-engine --bundle runs/WattLattice-loaded-gap.zip
           for lang in en zh; do
             test -s "runs/heat-ui/heat-$lang.png"
             test -s "docs/images/heat-$lang.png"
@@ -137,6 +141,10 @@ jobs:
             test -s "docs/images/transient-$lang.png"
             test -s "runs/local-ui/local-loss-$lang.png"
             test -s "docs/images/local-loss-$lang.png"
+            test -s "runs/fringing-ui/fringing-$lang.png"
+            test -s "docs/images/fringing-$lang.png"
+            test -s "runs/loaded-gap-ui/loaded-gap-$lang.png"
+            test -s "docs/images/loaded-gap-$lang.png"
             for name in assembly materials; do
               test -s "runs/assembly-ui/$name-$lang.png"
               test -s "docs/images/$name-$lang.png"
@@ -164,6 +172,10 @@ jobs:
             runs/assembly-study/*
             runs/local-ui/*
             runs/local-study/WattLattice-local-loss.zip
+            runs/fringing-ui/*.png
+            runs/WattLattice-fringing.zip
+            runs/loaded-gap-ui/*.png
+            runs/WattLattice-loaded-gap.zip
             runs/coupled-study/WattLattice-coupled.zip
             runs/matched/*.png
             runs/envelope/WattLattice-dab-envelope.zip

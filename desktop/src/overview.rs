@@ -18,6 +18,7 @@ use wl_studio::circuit::Graph;
 pub struct Home {
     pub recent: Vec<PathBuf>,
     pub return_to: Option<Action>,
+    pub example_name: Option<&'static str>,
     thumbnail: Camera,
     note: Option<(String, Instant)>,
     storage: Option<PathBuf>,
@@ -56,6 +57,7 @@ impl Home {
             storage,
             recent,
             return_to: None,
+            example_name: None,
             thumbnail: Camera::default(),
             note: None,
         }
@@ -228,11 +230,10 @@ impl Studio {
             .as_ref()
             .and_then(|p| p.file_name())
             .and_then(|s| s.to_str())
-            .unwrap_or(if i18n::english() {
-                "Untitled"
-            } else {
-                "未命名工程"
-            });
+            .map_or_else(
+                || i18n::tr(self.home.example_name.unwrap_or("未命名工程")),
+                str::to_owned,
+            );
         format!("{name}{}", if self.dirty() { "  *" } else { "" })
     }
     pub fn navigation(&mut self, ui: &mut Ui) {
@@ -445,7 +446,7 @@ impl Studio {
                 let recent = Rect::from_min_max(examples.right_top() + vec2(gap, 0.), low.max);
                 let title_h = if compact { 39. } else { 47. };
                 for (c, title, icon) in [
-                    (examples, "电路模板", "layers"),
+                    (examples, "示例与模板", "layers"),
                     (recent, "最近工程", "history"),
                 ] {
                     p.rect_filled(c, 6, WHITE);
@@ -460,6 +461,25 @@ impl Studio {
                         15.5,
                         INK,
                     );
+                }
+                let gap_example = Rect::from_min_size(
+                    examples.right_top() - vec2(266., -6.),
+                    vec2(140., title_h - 12.),
+                );
+                let example = hit(ui, gap_example, GapExample).on_hover_text(i18n::tr(
+                    "打开独立示例，比较同一输出功率下有无气隙的逐匝铜损。",
+                ));
+                p.rect_filled(gap_example, 5, if example.hovered() { MINT } else { BG });
+                label(
+                    &p,
+                    gap_example.center(),
+                    Align2::CENTER_CENTER,
+                    "带载气隙示例",
+                    13.5,
+                    TEAL,
+                );
+                if example.clicked() {
+                    action = Some(GapExample);
                 }
                 template = self.circuit_examples(ui, examples, title_h);
                 action = self.recent_projects(ui, recent, title_h).or(action);
@@ -662,7 +682,7 @@ impl Studio {
             model::thumbnail(&p.with_clip_rect(view), view, d, &mut self.home.thumbnail);
             (
                 format!(
-                    "{} ∶ {} 匝   ·   间距 {} mm   ·   {}",
+                    "{} ∶ {} 匝   ·   层间距 {} mm   ·   {}",
                     d.np,
                     d.ns,
                     d.gap,
@@ -745,7 +765,14 @@ impl Studio {
                     BORDER,
                 );
             }
-            let re = hit(ui, t, a);
+            let re = hit(ui, t, a).on_hover_text(i18n::tr(match a {
+                Operating => "查看 DAB 在不同功率和电压下的工作点。",
+                AcLoss => "按匝计算交流铜损，检查气隙或温度的影响。",
+                Core => "查看磁芯截面的磁密与励磁电流。",
+                Scan => "改变绕组间距，比较漏感与电流。",
+                Compare => "对比当前磁件方案与已保存的基准。",
+                _ => "查看本次会话中的磁件求解记录。",
+            }));
             if re.hovered() {
                 p.rect_filled(t.shrink(4.), 4, MINT);
             }

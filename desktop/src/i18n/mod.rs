@@ -49,7 +49,9 @@ impl Language {
     }
 }
 
-const CATALOGS: [&str; 18] = [
+const CATALOGS: [&str; 20] = [
+    include_str!("fringing.tsv"),
+    include_str!("fringing_plot.tsv"),
     include_str!("local_loss.tsv"),
     include_str!("core_loss_plot.tsv"),
     include_str!("assembly.tsv"),

@@ -742,3 +742,92 @@ python3 -B tools/check_local_loss.py --engine target/debug/wl-engine --compare r
 cargo run --locked -p wl-desktop --features walkthrough -- --walkthrough runs/local-ui fixtures/ac/local-loss.wlproj
 python3 -B tools/check_local_loss.py runs/local-ui --engine target/debug/wl-engine
 ```
+
+## 28. 气隙边缘场与空载涡流损耗
+
+### 这个对照能回答什么
+
+[气隙示例](../fixtures/ac/fringing.wlproj)比较右柱开气隙前后，维持同一基波磁通所需的原边电流，以及每匝铜箔内部的涡流损耗。副边开路，每匝电流积分为零，箔内仍允许局部回流。关于气隙边缘场和薄矩形导体涡流的物理背景，参见 [Roshen, IEEE Transactions on Magnetics, 2007](https://ieeexplore.ieee.org/abstract/document/4277910)。这里直接求解磁矢势，未用该论文的损耗公式作拟合或实验标定。
+
+选择本节的空载对照时，带载 DAB 仍使用原有的理想高磁导窗口模型。空载对照中，励磁电流随气隙一起改变，因此两次仿真的损耗差包含电流变化的影响。带载时同频场叠加会影响电流密度平方，不能把空载差值直接加到带载铜损或热源中。本模式需要固定铜温、矩形磁芯、DAB 激励，关闭热网络和二维热场。第 27 节的无气隙局部铁损模型保持原有适用范围。
+
+### 几何、激励与边界
+
+- 窗口为 `[0,W] × [0,H]`。四边磁芯等厚，直角近似忽略内圆角。气隙贯穿右柱，中心在 `y = H/2`。窗口、绝缘和外部空气取 μr = 1。四周各加一段空气，外边界取 Az = 0。有限空气域近似远端回流，边界位置会影响结果。没有显式建模端部、外部回线或三维漏磁。
+- 示例窗口 16 × 54 mm，壁厚 12 mm，有效面积 1800 mm²，直段 150 mm，外扩 40 mm。P–S–P 三层各 6 匝，铜厚占匝距的 90%，铜温 20 °C。常数 μr = 2200 取自 [TDK N87 第 2 页](https://www.tdk-electronics.tdk.com/download/528882/d6940b239127a8bab71b22168746021b/pdf-n87.pdf#page=2) 在 25 °C 的初始磁导率标称值。它只是可编辑的线性近似，未建模频散、饱和、磁滞和铁损。
+- 对称方波 ±Vin 的基波有效值为 `V₁ = 2√2 Vin / π`。以 `B₁ = V₁ / (2π f Np Ae)` 为参考磁密有效值。示例为 400 V、50 kHz、12 匝，得到 53.070293 mT。每组先求每个原边箔匝 1 A RMS 的复数解，再按左柱中线横截面 `|Az(−wall,H/2) − Az(0,H/2)| / wall` 等比例缩放，得到相同的参考磁密。这里固定的是截面平均磁密相量的模，未施加绕组端电压约束。
+
+### 离散与核对
+
+[求解器](../crates/wl-solver/src/ac/fringing.rs)沿用 Q1 复数磁准静态方程与逐匝电流约束。相量采用有效值和 `exp(+jωt)`。磁芯单元刚度乘以 `1/μr`。铜箔内 `J = jωσ(qₜ − Az)`，其中每匝电势梯度未知量由 `∫J dS = Iₜ` 决定。高磁导闭合框中两个势值很接近，组装前使用在铜区为 1、外边界为 0 的函数 φ，将 `Az = a + φq₀` 与 `qₜ = dₜ + q₀` 一起代入，消去导电项中的公共分量。保持电流与功率平衡误差上限 10⁻⁶。
+
+有隙和无隙在同一网格上求解，只有切口处的材料不同。磁极面、气隙中线和铜箔边界均落在网格线上。当每匝和网格都关于中线对称时，按半匝截面积分配一半电流，中线采用自然边界，恢复完整场后导出。偏置绕组使用全域求解。回归测试对比半域与全域的每个节点、所需电流和总损耗。
+
+单匝涡流损耗为 `Peddy = L ∫ |J − Iₜ/Sₜ|² / σ dS`，与均匀电流项 `L |Iₜ|² / (σ Sₜ)` 相加得到该匝总铜损。界面和导出的增量均取有隙减无隙，保留符号。示例细网格取每个趋肤深度 4 个厚度单元，1 mm 对照共 279 × 157 个节点、43368 个单元。
+
+| 气隙 mm | 原边空载电流 RMS A | 涡流损耗增量 W |
+| ---: | ---: | ---: |
+| 0.1 | 0.60682 | 0.03147 |
+| 0.2 | 0.92993 | 0.11862 |
+| 0.5 | 1.82824 | 0.65250 |
+| 1.0 | 3.16184 | 2.21856 |
+| 2.0 | 5.45081 | 6.87214 |
+
+每档气隙重划网格，并复算匹配的无隙基准。1 mm 对照的无隙电流为 0.26694 A，涡流损耗从 0.000936 W 升至 2.219499 W。第 18 匝（P12）右侧面到气隙口的横向距离为 2.0167 mm，增量 1.25830 W，占 56.72%。副边各匝合计增加 0.59225 W。
+
+按每个趋肤深度 2 个单元复算，1 mm 增量为 2.24025 W，加密到 4 个单元后相对粗网格变化 −0.97%。固定粗网格密度把空气外扩改为 80 mm，增量为 2.19507 W，相对 40 mm 变化 −2.02%。这些差异反映数值敏感性，无法据此推断实物精度。界面以细网格增量绝对值为分母，粗细差超过 3% 时提示复核。
+
+### 复现与数据格式
+
+```sh
+cargo build --locked -p wl-studio --bin wl-engine
+python3 -B tools/check_fringing.py --sensitivity --bundle
+```
+
+[独立核对脚本](../tools/check_fringing.py)从复数磁矢势重建磁密和电流，以 2 × 2 高斯积分核对单元量、逐匝净电流、功率和内部节点残差。关闭对照后核对带载结果保持一致。`--sensitivity` 另核对网格、空气域和 μr = 1 时的零增量。与 `--bundle` 同用时，`WattLattice-fringing.zip` 含五档汇总 `gap-sweep.csv` 和 90 行 `gap-sweep-turns.csv`，可用 `gap_mm` 关联。主算例工程、输入、完整结果、两工况总表、18 匝 CSV 和 SHA-256 清单也在包内。五档共用绕组几何，训练和测试集划分时应放在同一组。
+
+输入为 [wl.ac-foil.v1](../fixtures/ac/fringing.json) 的可选 `fringing` 对象。启用后输出 `wl.ac-foil-results.v7`，空载两组保存在 `fringing.closed` 与 `fringing.gapped`，顶层 `loss_w` 仍为带载铜损。坐标单位 mm，节点和单元均按 x 最快排列。`az_wb_m` 的两个分量依次为实部和虚部。`cells[].turn` 从 0 起，非铜区为 null。逐匝表 `wl.fringing-turns.v1` 的 `turn` 从 1 起，`clearance_mm` 仅表示到右侧窗口壁的横向净距。
+
+```sh
+cargo run --locked -p wl-desktop --features walkthrough -- --walkthrough runs/fringing-ui fixtures/ac/fringing.wlproj
+python3 -B tools/check_fringing.py runs/fringing-ui --engine target/debug/wl-engine
+```
+
+## 29. 等功率带载气隙对照
+
+### 相同输出功率下，哪些匝的铜损会上升？
+
+[带载工程](../fixtures/ac/loaded-gap.wlproj)沿用第 28 节的磁芯框、P–S–P 绕组、150 mm 直段和 20 °C 铜温。两桥母线为 400 V 和 160 V，开关频率 50 kHz，原边外接 5 µH、0 mΩ。只保留基波与三次谐波。两种磁芯各自求解移相角，均向副边提供 15 kW。磁密和两侧电流由端口电压与绕组阻抗共同决定。
+
+| 右柱气隙 | 移相角 | 原边 RMS A | 副边 RMS A | 基波磁密 RMS mT | 直段总铜损 W | 其中涡流损耗 W |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 无 | 13.3611° | 59.922 | 119.585 | 43.906 | 144.013 | 130.110 |
+| 1 mm | 13.3964° | 60.167 | 117.286 | 43.936 | 140.359 | 126.628 |
+
+以有隙减无隙，直段总铜损变化 **−3.654 W**，其中涡流损耗变化 −3.483 W。离气隙最近的第 18 匝（P12）增加 0.750 W，第 12 匝（S6）减少 2.772 W。总量下降仍可能伴随局部损耗上升。变化包含两侧电流和场分布的共同影响，不能将第 28 节的空载增量再加一次。
+
+### 双端口与功率核对
+
+1. [双端口 FEM](../crates/wl-solver/src/ac/ports.rs)在每个奇次谐波分别施加原副边电流 `(1,0)` 和 `(0,1)` A，得到两列端口阻抗和对应的场。两侧均以流入同名端为正，使用实际绕组量。匝数已在矩阵内体现。同阶两种磁芯使用匹配网格，不同阶按趋肤深度独立划分。
+2. [DAB 求解器](../crates/wl-solver/src/dab/ports.rs)采用正弦参考的有效值相量。令 `ωₙ = 2πnf`、`kₙ = 2√2/(πn)`，解 `[Zₙ + diag(Rext + jωₙLext, 0)] Iₙ = kₙ [Vin, Vout exp(−jnφ)]ᵀ`。输出功率为 `−Σ Re(Vs,n · conj(Is,n))`。每组在 0° 至 90° 内取满足目标的最小移相角，各阶共用此角。若任一组目标不可达，停止对照。
+3. 同频的两个场先按复电流叠加，再积分 `|J|²/σ`，保留相位引起的交叉项。各阶有功损耗相加后，核对 `Pin − Pout − Pext − Pcu`。示例两组残差绝对值均低于 10⁻⁸ W。每个趋肤深度由 2 个单元加密至 4 个单元并分别重求工作点，总铜损差从 −3.713 W 变为 −3.654 W。
+
+沿用第 28 节的常数磁导率、直角截面和有限空气域。轴向长度采用工程直段长度，未按有效截面积强制指定磁密。此模式只支持固定铜温和 DAB 频变阻抗耦合，峰值只覆盖保留的谐波。未计端部、饱和、铁损、开关损耗或温升，未经样机校准，不能据此确定整机效率或最佳气隙。
+
+### 复现与数据格式
+
+```sh
+cargo build --locked -p wl-studio --bin wl-engine
+python3 -B tools/check_loaded_gap.py --engine target/debug/wl-engine --bundle
+```
+
+[核对脚本](../tools/check_loaded_gap.py)从节点磁矢势重建场和端口电压，用时域波形核对功率和峰值，再以 7.5 kW、外接 25 mΩ 的第二组电流反推阻抗矩阵，检查外接元件是否重复计入。脚本另复算粗网格。`WattLattice-loaded-gap.zip` 含工程、输入、完整结果、两组工作点、18 行逐匝表、4 行谐波表和 SHA-256 清单。
+
+[输入](../fixtures/ac/loaded-gap.json)设置 `fringing.loaded = true`。输出 `wl.ac-foil-results.v8` 的 `loaded_gap.closed`、`loaded_gap.gapped` 分别保存无隙与有隙工作点，顶层 `loss_w` 为有隙总铜损。`loaded_gap.harmonics` 按阶次升序保存场和端口数据，复数按实部、虚部排列。`loaded-turns.csv` 的匝号从 1 起，`delta_w` 为各阶合计的铜损变化。`loaded-harmonics.csv` 用 `case` 和 `order` 标识磁芯和阶次。
+
+如需核对桌面界面导出的数据，使用新的走查目录运行以下命令。
+
+```sh
+cargo run --locked -p wl-desktop --features walkthrough -- --walkthrough runs/loaded-gap-ui fixtures/ac/loaded-gap.wlproj
+python3 -B tools/check_loaded_gap.py runs/loaded-gap-ui --engine target/debug/wl-engine
+```

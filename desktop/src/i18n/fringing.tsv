@@ -1,0 +1,107 @@
+DAB 损耗 CSV	DAB loss CSV
+对比磁芯气隙	Compare core gap
+选择等功率带载或等磁密空载，对照同一绕组有无气隙的损耗。	Compare windings at equal output power under load or at equal flux with the secondary open.
+气隙边缘场	Gap fringing
+气隙逐匝 CSV	Gap turns CSV
+矩形磁芯与外部空气	Core and exterior air
+相对磁导率	Relative μ
+空气域外扩	Air padding
+与磁件页共用尺寸。采用直角近似和常数 μr，不读取材料曲线。	Dimensions are shared with Magnetics. This study uses square corners and constant μr without a material curve.
+请先在磁件设计中切换到矩形磁芯	Select a rectangular core in Magnetics first.
+气隙对照需要固定铜温和 DAB 激励，请关闭热场与电热迭代	Use DAB at fixed copper temperature. Turn off the heat field and thermal iteration.
+请设置大于零且小于窗口高度的磁芯气隙	Set a positive core air gap smaller than the window height.
+请检查气隙对照的磁芯壁厚、截面积、相对磁导率和空气域	Check the core wall, area, relative permeability and exterior air padding.
+气隙网格超出计算预算，请降低精度或缩小模型	Gap mesh exceeds the compute budget. Reduce the resolution or model size.
+请先求解气隙空载对照	Solve the no-load gap comparison first.
+气隙与无气隙对照    ·    粗网格	Gapped and ungapped frames    ·    Coarse mesh
+气隙与无气隙对照    ·    细网格	Gapped and ungapped frames    ·    Fine mesh
+气隙对照完成   {:.0} ms    ·    副边开路    ·    不计入带载 DAB 铜损	Gap study complete   {:.0} ms    ·    Secondary open    ·    Excluded from loaded DAB copper loss
+空载涡流对照	No-load eddy loss
+涡流增量	Eddy loss change
+有气隙时的绕组	Gapped winding
+原边涡流损耗	Primary eddy loss
+副边涡流损耗	Secondary eddy loss
+均匀电流铜损	Uniform current loss
+空载总铜损	No-load copper loss
+对照精度	Comparison checks
+粗网格增量	Coarse mesh change
+细网格单元数	Fine mesh cells
+粗细网格的涡流增量相差超过 3%，请加密网格复核。	The change in eddy loss varies by more than 3% between meshes. Refine the mesh to check.
+增量包含励磁电流变化。副边开路时，每匝净电流为零，箔内仍可产生涡流。	The difference includes the change in magnetizing current. An open secondary can still have eddy currents within each foil at zero net current.
+模型截面积	Model area
+带载气隙示例	DAB gap example
+打开独立示例，比较同一输出功率下有无气隙的逐匝铜损。	Open a separate example comparing per-turn losses at the same output power.
+带载气隙对照需要 DAB 频变阻抗耦合	Loaded gap comparison requires DAB impedance feedback.
+当前谐波与外接阻抗下无法达到目标功率，请降低目标功率或增加谐波阶次	Target power is out of reach. Reduce it or include more harmonics.
+带载磁场铜损与端口功率不平衡	Field loss and terminal power disagree.
+带载 DAB	Loaded DAB
+空载	No load
+带载逐匝 CSV	Turn loss CSV
+带载谐波 CSV	Harmonics CSV
+将磁芯气隙设为 1 mm	Set core gap to 1 mm
+窗口工作点	Window DAB
+请先求解带载气隙对照	Solve the loaded gap study first.
+请使用带载谐波或逐匝 CSV	Use the loaded harmonic or turn loss CSV.
+下次求解	Next solve
+复算完成后可导出新结果。撤销修改可恢复上次结果。	Solve to update the exports or undo your changes to recover the previous results.
+正在求解修改前的参数	Solving with previous settings
+重新求解	Solve again
+检查参数	Check settings
+无气隙时的绕组	Ungapped winding
+保持相同输出功率，分别求解两种磁芯的移相角。箭头由无气隙指向有气隙，总铜损与下图包含全部所选谐波。	Each frame has its own phase shift at the same output power. Values run from ungapped to gapped. Total and per-turn losses include all selected harmonics.
+总铜损	Copper loss
+铜损变化	Copper loss change
+同阶两种工况共用色标。白线为该阶原边桥电压分量达到正峰值时的磁通线。	The two frames share a colour scale for this order. White contours show the flux at the positive peak of the primary bridge voltage harmonic.
+逐匝铜损变化 · 全部阶次	Turn loss change · All orders
+绕组端口	Winding ports
+合成场与损耗	Field and loss
+{}    ·    H{}    ·    {}	{}    ·    H{}    ·    {}
+总铜损 · 粗 / 细网格	Copper loss · Coarse / fine
+铜损差值	Loss difference
+每组网格独立求解移相角。差值为有气隙减无气隙。	Each mesh has its own phase solution. Differences are gapped minus ungapped.
+无气隙 · 工作点	Ungapped · Operating point
+有气隙 · 工作点	Gapped · Operating point
+副边有效值	Secondary RMS
+原边峰值上限	Primary peak limit
+直段铜损 · 全部阶次	Straight section · All orders
+两种磁芯对照	Frame comparison
+最大网格变化	Max. mesh change
+端口功率残差	Power residual
+带载时励磁与负载电流共同作用。请检查各匝增减，勿另加空载损耗。	These fields combine magnetizing and load currents. Check individual turns. Do not add the open-circuit loss.
+带载气隙对照	Loaded gap
+场图阶次	Field order
+仅切换场图。下方柱状图和总铜损始终包含全部已求解阶次。	Only the field map changes. The bar chart and copper totals include all solved orders.
+左柱中线截面平均磁密相量的模	Magnitude of the mean flux density phasor across the left leg at mid-height
+带载对照完成   {:.0} ms    ·    等输出功率    ·    无气隙 → 有气隙    ·    仅计所选谐波	Loaded study   {:.0} ms    ·    Equal output power    ·    Ungapped → Gapped    ·    Selected harmonics only
+    ·    对照中存在原边峰值超限	    ·    Primary peak limit exceeded in comparison
+    ·    建议加密网格复核	    ·    Check a finer mesh
+窗口目标	Window target
+窗口阶次	Window order
+单匝最大增幅	Largest rise
+点击固定此匝，再次点击取消。	Click to pin this turn. Click again to unpin.
+已完成阶段	Steps completed
+求解模式	Study
+已开启	On
+未开启	Off
+核对修改	Review changes
+核对求解参数	Review inputs
+上次求解	Last run
+撤销修改	Undo edit
+带载气隙对照示例	DAB gap study
+示例与模板	Examples & templates
+查看 DAB 在不同功率和电压下的工作点。	Inspect DAB operating points across power and voltage settings.
+按匝计算交流铜损，检查气隙或温度的影响。	Calculate AC loss per turn and explore the effects of the gap or temperature.
+查看磁芯截面的磁密与励磁电流。	Inspect flux density and magnetizing current in the core section.
+改变绕组间距，比较漏感与电流。	Vary layer spacing to compare leakage inductance and current.
+对比当前磁件方案与已保存的基准。	Compare the magnetic design with its saved baseline.
+查看本次会话中的磁件求解记录。	Inspect magnetic solves from this session.
+已固定	Pinned
+请先取消对比磁芯气隙，再启用热仿真。	Clear Compare core gap before enabling thermal simulation.
+双节点热网络	Two-node network
+二维导热	2D conduction
+逐匝铜温反馈	Turn temperature feedback
+时间积分	Time integration
+磁芯导热	Core conduction
+空载气隙对照	No-load gap
+正弦稳态	Sinusoidal
+耦合 DAB	Coupled DAB

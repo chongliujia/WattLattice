@@ -64,18 +64,23 @@ impl Harmonic {
     }
 }
 
-fn prepare(c: Dab, branches: &[Branch]) -> Result<Vec<Harmonic>> {
+pub(super) fn validate_external(c: Dab, count: usize) -> Result<()> {
     positive(c.vin_v, "vin_v")?;
     positive(c.vout_v, "vout_v")?;
     positive(c.ratio, "ratio")?;
     positive(c.frequency_hz, "frequency_hz")?;
     nonnegative(c.series_h, "external inductance")?;
     nonnegative(c.series_ohm, "external resistance")?;
-    let secondary = c.ratio * c.vout_v;
-    positive(secondary, "referred secondary voltage")?;
-    if !(1..=4).contains(&branches.len()) {
+    if !(1..=4).contains(&count) {
         return Err(Error::Invalid("expected one to four odd DAB harmonics"));
     }
+    Ok(())
+}
+
+fn prepare(c: Dab, branches: &[Branch]) -> Result<Vec<Harmonic>> {
+    validate_external(c, branches.len())?;
+    let secondary = c.ratio * c.vout_v;
+    positive(secondary, "referred secondary voltage")?;
     let mut terms = Vec::with_capacity(branches.len());
     for (i, b) in branches.iter().enumerate() {
         if b.order != (2 * i + 1) as u32 {
@@ -196,6 +201,13 @@ fn extrema(terms: &[[f64; 2]]) -> Vec<f64> {
     angles
 }
 
+pub(super) fn peak(currents: &[[f64; 2]]) -> f64 {
+    extrema(currents)
+        .into_iter()
+        .map(|theta| current_a(currents, theta).abs())
+        .fold(0., f64::max)
+}
+
 fn point(terms: &[Harmonic], external_r: f64, phase_rad: f64) -> Result<Point> {
     let mut currents = Vec::with_capacity(terms.len());
     let (mut pin_w, mut pout_w, mut copper_w, mut i2) = (0., 0., 0., 0.);
@@ -209,10 +221,7 @@ fn point(terms: &[Harmonic], external_r: f64, phase_rad: f64) -> Result<Point> {
     }
     let external_w = external_r * i2;
     let balance_w = pin_w - pout_w - copper_w - external_w;
-    let peak_a = extrema(&currents)
-        .into_iter()
-        .map(|theta| current_a(&currents, theta).abs())
-        .fold(0., f64::max);
+    let peak_a = peak(&currents);
     if ![pin_w, pout_w, copper_w, external_w, i2, balance_w, peak_a]
         .iter()
         .all(|v| v.is_finite())
@@ -258,13 +267,36 @@ pub fn for_power(c: Dab, branches: &[Branch], target_w: f64) -> Result<Option<Po
         })
         .collect();
     let residual = |phase| terms.iter().map(|h| h.sample(phase).1).sum::<f64>() - target_w;
+    let Some(phase) = first_phase(&shape, target_w, residual)? else {
+        return Ok(None);
+    };
+    let p = point(&terms, c.series_ohm, phase)?;
+    check_target(p.pout_w, target_w, c.vout_v * c.ratio, p.peak_a)?;
+    Ok(Some(p))
+}
+
+pub(super) fn check_target(power: f64, target: f64, voltage: f64, peak_a: f64) -> Result<()> {
+    let roundoff = 16. * f64::EPSILON * voltage * peak_a;
+    if (power - target).abs() > (1e-12 * target.max(1.)).max(roundoff.min(1e-9)) {
+        return Err(Error::Numerical("DAB harmonic target residual"));
+    }
+    Ok(())
+}
+
+/// First crossing of the target, including tangencies. Each row of shape
+/// multiplies sin(nφ), cos(nφ) respectively. A DC offset only affects residual.
+pub(super) fn first_phase(
+    shape: &[[f64; 2]],
+    target_w: f64,
+    residual: impl Fn(f64) -> f64,
+) -> Result<Option<f64>> {
     let tolerance = 1e-12 * target_w.max(1.);
     let mut a = 0.;
     let mut ya = residual(a);
     if ya.abs() <= tolerance {
-        return point(&terms, c.series_ohm, a).map(Some);
+        return Ok(Some(a));
     }
-    for b in extrema(&shape)
+    for b in extrema(shape)
         .into_iter()
         .filter(|&x| x > 0. && x < FRAC_PI_2)
         .chain([FRAC_PI_2])
@@ -274,16 +306,10 @@ pub fn for_power(c: Dab, branches: &[Branch], target_w: f64) -> Result<Option<Po
             return Err(Error::Numerical("non-finite DAB harmonic power"));
         }
         if yb.abs() <= tolerance {
-            return point(&terms, c.series_ohm, b).map(Some);
+            return Ok(Some(b));
         }
         if ya.is_sign_positive() != yb.is_sign_positive() {
-            let phase = bisect(a, b, residual);
-            let p = point(&terms, c.series_ohm, phase)?;
-            let roundoff = 16. * f64::EPSILON * c.vout_v * c.ratio * p.peak_a;
-            if (p.pout_w - target_w).abs() > tolerance.max(roundoff.min(1e-9)) {
-                return Err(Error::Numerical("DAB harmonic target residual"));
-            }
-            return Ok(Some(p));
+            return Ok(Some(bisect(a, b, residual)));
         }
         a = b;
         ya = yb;

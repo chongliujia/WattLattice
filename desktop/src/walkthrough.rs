@@ -353,6 +353,98 @@ fn scenario() -> VecDeque<Step> {
     steps
 }
 
+fn loaded_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click};
+    [
+        Step::Wide,
+        Capture("loaded-overview-en"),
+        Click("中文"),
+        Capture("loaded-overview-zh"),
+        Step::Compact,
+        Capture("loaded-overview-compact-zh"),
+        Click("EN"),
+        Capture("loaded-overview-compact-en"),
+        Step::Wide,
+        Click("DAB gap example"),
+        Capture("loaded-gap-en"),
+        Click("中文"),
+        Capture("loaded-gap-zh"),
+        Click("EN"),
+        Click("S6"),
+        Click("H3"),
+        Click("Eddy current"),
+        Capture("loaded-h3-en"),
+        Click("Ungapped"),
+        Capture("loaded-closed-en"),
+        Click("Gapped"),
+        Click("S6"),
+        Click("H1"),
+        Click("Flux density"),
+        Click("Turn loss CSV"),
+        Click("Turn loss CSV"),
+        Click("Harmonics CSV"),
+        Click("Harmonics CSV"),
+        Click("Solve details"),
+        Capture("loaded-stages-en"),
+        Click("Results"),
+        Step::Compact,
+        Capture("loaded-compact-en"),
+        Click("Settings"),
+        Capture("loaded-settings-en"),
+        Click("中文"),
+        Capture("loaded-settings-zh"),
+        Click("参数"),
+        Capture("loaded-compact-zh"),
+        Step::Wide,
+        Click("空载"),
+        Capture("loaded-stale"),
+        Click("撤销修改"),
+        Capture("loaded-restored"),
+        Click("EN"),
+        Click("No load"),
+        Click("Solve again"),
+        Capture("loaded-to-open-en"),
+        Click("Loaded DAB"),
+        Step::Key(Key::F5),
+        Capture("loaded-rerun-en"),
+    ]
+    .into()
+}
+
+fn fringing_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command};
+    [
+        Step::Wide,
+        Command(Key::O),
+        Click("Fringing.wlproj"),
+        Click("Open"),
+        Capture("fringing-en"),
+        Click("Ungapped"),
+        Capture("fringing-closed-en"),
+        Click("Gapped"),
+        Click("Eddy current"),
+        Capture("fringing-eddy-en"),
+        Click("中文"),
+        Click("磁密"),
+        Capture("fringing-zh"),
+        Click("气隙逐匝 CSV"),
+        Click("气隙逐匝 CSV"),
+        Click("窗口工作点"),
+        Capture("fringing-point-zh"),
+        Click("气隙边缘场"),
+        Step::Compact,
+        Capture("fringing-compact-zh"),
+        Click("EN"),
+        Capture("fringing-compact-en"),
+        Step::Wide,
+        Click("Compare core gap"),
+        Capture("fringing-stale"),
+        Command(Key::Z),
+        Capture("fringing-restored"),
+    ]
+    .into()
+}
+
 fn local_loss_scenario() -> VecDeque<Step> {
     use Step::{Capture, Click, Command};
     [
@@ -638,6 +730,86 @@ impl Walkthrough {
             .unwrap()
         };
         match name {
+            name if name.starts_with("loaded-overview-") => {
+                assert!(s.workspace() == Overview && !s.dirty())
+            }
+            "loaded-stale" => {
+                assert!(s.dirty() && s.doc.fringing.is_some_and(|g| !g.loaded));
+                for kind in [AcResults, LoadedTurnsCsv, LoadedHarmonicsCsv, FringingCsv] {
+                    assert!(s.ac_export(kind).is_err());
+                }
+            }
+            "loaded-to-open-en" => {
+                let o = s.ac.current(&s.doc).unwrap();
+                assert!(o.loaded_gap.is_none() && o.fringing.is_some());
+                assert!(s.ac_export(LoadedTurnsCsv).is_err());
+            }
+            name if name.starts_with("loaded-") => {
+                assert_eq!(crate::i18n::english(), name.ends_with("-en"));
+                assert!(s.workspace() == AcLoss && !s.dirty() && s.path.is_none());
+                let o = s.ac.current(&s.doc).unwrap();
+                assert!(s.ac.showing_fringing() && o.fringing.is_none());
+                if matches!(name, "loaded-gap-en" | "loaded-gap-zh") {
+                    label_position(ctx, &crate::i18n::tr("带载气隙对照示例"), true);
+                }
+                let data = o.loaded_gap.as_ref().unwrap();
+                assert_eq!(data.harmonics.len(), 2);
+                assert_eq!(
+                    s.ac.selected,
+                    usize::from(matches!(name, "loaded-h3-en" | "loaded-closed-en"))
+                );
+                assert!(data.delta_loss_w < 0. && data.turns.last().unwrap().delta_w > 0.);
+                if name == "loaded-gap-en" {
+                    for (act, file) in [
+                        (AcInput, "loaded-input.json"),
+                        (AcResults, "loaded-results.json"),
+                    ] {
+                        fs::write(self.folder.join(file), s.ac_export(act).unwrap()).unwrap();
+                    }
+                } else if matches!(name, "loaded-restored" | "loaded-rerun-en") {
+                    for (act, file) in [
+                        (LoadedTurnsCsv, "loaded-turns.csv"),
+                        (LoadedHarmonicsCsv, "loaded-harmonics.csv"),
+                    ] {
+                        assert_eq!(
+                            s.ac_export(act).unwrap(),
+                            fs::read(self.folder.join(file)).unwrap()
+                        );
+                    }
+                }
+            }
+            "fringing-stale" => {
+                assert!(s.dirty() && s.doc.fringing.is_none());
+                for action in [AcResults, AcCsv, FringingCsv] {
+                    assert!(s.ac_export(action).is_err());
+                }
+            }
+            name if name.starts_with("fringing-") => {
+                assert_eq!(crate::i18n::english(), !name.ends_with("-zh"));
+                assert!(s.workspace() == AcLoss && !s.dirty());
+                assert_eq!(s.ac.showing_fringing(), name != "fringing-point-zh");
+                assert_eq!(s.ac.showing_point(), name == "fringing-point-zh");
+                let o = s.ac.current(&s.doc).unwrap();
+                assert_eq!(o.schema, "wl.ac-foil-results.v7");
+                let data = o.fringing.as_ref().unwrap();
+                assert!(
+                    data.delta_eddy_w > 0. && data.gapped.primary_rms_a > data.closed.primary_rms_a
+                );
+                if name == "fringing-en" {
+                    for (act, file) in [
+                        (AcInput, "fringing-input.json"),
+                        (AcResults, "fringing-results.json"),
+                    ] {
+                        fs::write(self.folder.join(file), s.ac_export(act).unwrap()).unwrap();
+                    }
+                }
+                if name == "fringing-restored" {
+                    assert_eq!(
+                        s.ac_export(FringingCsv).unwrap(),
+                        fs::read(self.folder.join("fringing-turns.csv")).unwrap()
+                    );
+                }
+            }
             "local-stale" => {
                 assert!(s.dirty() && s.doc.heat.unwrap().assembly.is_some_and(|a| !a.local_loss));
                 for action in [
@@ -1546,7 +1718,13 @@ pub fn run(folder: PathBuf, matched: Option<PathBuf>) -> eframe::Result {
     fs::create_dir(&folder).expect("choose a new output folder");
     let steps = if let Some(path) = matched {
         let (sample, _) = Project::read(&path).expect("valid walkthrough project");
-        if sample.ac_mode
+        if sample.ac_mode && sample.fringing.is_some_and(|g| g.loaded) {
+            fs::copy(path, folder.join("Loaded gap.wlproj")).unwrap();
+            loaded_scenario()
+        } else if sample.ac_mode && sample.fringing.is_some() {
+            fs::copy(path, folder.join("Fringing.wlproj")).unwrap();
+            fringing_scenario()
+        } else if sample.ac_mode
             && sample
                 .heat
                 .and_then(|h| h.assembly)

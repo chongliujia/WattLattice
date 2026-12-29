@@ -194,6 +194,7 @@ mod tests {
         Input {
             schema: "wl.ac-foil.v1".into(),
             core: None,
+            fringing: None,
             window: json!({
                 "schema": "wl.window.v1",
                 "width_mm": 2., "height_mm": 2., "path_mm": [300., 0., 0.],

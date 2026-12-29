@@ -294,6 +294,8 @@ pub struct Project {
     pub thermal: Option<wl_studio::thermal::Settings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heat: Option<wl_studio::ac::HeatRequest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fringing: Option<crate::ac::GapSettings>,
     #[serde(default)]
     pub circuit_mode: bool,
     #[serde(default)]
@@ -329,6 +331,7 @@ impl Default for Project {
             ac: Default::default(),
             thermal: None,
             heat: None,
+            fringing: None,
             circuit_mode: false,
             circuit: Default::default(),
             sweep_settings: Default::default(),
@@ -343,6 +346,14 @@ impl Default for Project {
 }
 impl Project {
     pub(super) fn check_heat(&self) -> Result<(), String> {
+        if self.fringing.is_some_and(|g| g.loaded) && !self.ac.coupled {
+            return Err(wl_studio::ac::loaded::NEED_COUPLED.into());
+        }
+        if self.fringing.is_some()
+            && (!self.ac.dab || self.heat.is_some() || self.thermal.is_some())
+        {
+            return Err(wl_studio::ac::fringing::NEED_FIXED.into());
+        }
         if let Some(heat) = self.heat {
             heat.check()?;
             if heat.assembly.is_some() && !(self.ac.dab && self.ac.coupled) {

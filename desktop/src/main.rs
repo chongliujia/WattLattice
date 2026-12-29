@@ -45,6 +45,7 @@ struct Edit {
     ac: wl_studio::ac::Settings,
     thermal: Option<wl_studio::thermal::Settings>,
     heat: Option<wl_studio::ac::HeatRequest>,
+    fringing: Option<ac::GapSettings>,
     sweep_settings: operating::Settings,
     measurement: Option<wl_studio::circuit::measurement::Settings>,
 }
@@ -166,6 +167,7 @@ impl Studio {
             || self.doc.ac != self.saved.ac
             || self.doc.thermal != self.saved.thermal
             || self.doc.heat != self.saved.heat
+            || self.doc.fringing != self.saved.fringing
             || self.doc.sweep_settings != self.saved.sweep_settings
             || self.doc.measurement != self.saved.measurement
             || self.doc.circuit != self.saved.circuit
@@ -232,8 +234,9 @@ impl Studio {
                     }
                 }
             }
-            AcInput | AcResults | AcCsv | ThermalCsv | HeatCsv | FeedbackCsv | TransientCsv
-            | LocalLossCsv | MaterialsCsv | TimeTurnsCsv => match self.ac_export(action) {
+            AcInput | AcResults | LoadedTurnsCsv | LoadedHarmonicsCsv | AcCsv | ThermalCsv
+            | HeatCsv | FeedbackCsv | TransientCsv | FringingCsv | LocalLossCsv | MaterialsCsv
+            | TimeTurnsCsv => match self.ac_export(action) {
                 Ok(bytes) => bytes,
                 Err(e) => {
                     self.fail(e);
@@ -345,6 +348,7 @@ impl Studio {
     fn install(&mut self, p: Project, ctx: &Context) {
         self.cancel_job();
         self.home.return_to = None;
+        self.home.example_name = None;
         self.home.clear_note();
         self.error.clear();
         self.ac = Default::default();
@@ -390,7 +394,7 @@ impl Studio {
         self.show_dab = false;
     }
     fn dispatch(&mut self, action: Action, ctx: &Context) {
-        if matches!(action, New | Open | Recent(_) | Close) && self.dirty() {
+        if matches!(action, New | Open | GapExample | Recent(_) | Close) && self.dirty() {
             self.pending = Some(action);
             return;
         }
@@ -404,6 +408,16 @@ impl Studio {
         self.navigate(action, ctx);
         match action {
             Overview | Magnetics => {}
+            GapExample => {
+                match Project::parse(include_bytes!("../../fixtures/ac/loaded-gap.wlproj")) {
+                    Ok((mut project, _)) => {
+                        project.font = self.doc.font;
+                        self.install(project, ctx);
+                        self.home.example_name = Some("带载气隙对照示例");
+                    }
+                    Err(e) => self.fail(e),
+                }
+            }
             Recent(i) => {
                 if let Some(path) = self.home.recent.get(i).cloned() {
                     self.file_action(Open, path, ctx);
@@ -424,9 +438,13 @@ impl Studio {
                     self.start_ac(ctx);
                 }
             }
-            AcInput | AcCsv | AcResults | ThermalCsv | HeatCsv | FeedbackCsv | TransientCsv
-            | LocalLossCsv | MaterialsCsv | TimeTurnsCsv => {
-                self.browser = Some(Browser::new(action, self.path.as_deref()))
+            AcInput | LoadedTurnsCsv | LoadedHarmonicsCsv | AcCsv | AcResults | ThermalCsv
+            | HeatCsv | FeedbackCsv | TransientCsv | FringingCsv | LocalLossCsv | MaterialsCsv
+            | TimeTurnsCsv => {
+                let location = self.path.as_deref();
+                #[cfg(feature = "walkthrough")]
+                let location = location.or(self.test_folder.as_deref());
+                self.browser = Some(Browser::new(action, location));
             }
             Tasks => self.open_tasks(false),
             Playback => self.open_tasks(true),
@@ -471,7 +489,13 @@ impl Studio {
                     self.fail("请先求解当前参数");
                     return;
                 }
-                self.browser = Some(Browser::new(action, self.path.as_deref()));
+                let mut browser = Browser::new(action, self.path.as_deref());
+                if self.path.is_none() && matches!(action, Save | SaveAs) {
+                    if let Some(name) = self.home.example_name {
+                        browser.suggest_name(&i18n::tr(name));
+                    }
+                }
+                self.browser = Some(browser);
             }
             Undo => {
                 if let Some(d) = self.undo.pop() {
@@ -570,6 +594,7 @@ impl Studio {
             ac: self.doc.ac,
             thermal: self.doc.thermal,
             heat: self.doc.heat,
+            fringing: self.doc.fringing,
             sweep_settings: self.doc.sweep_settings.clone(),
             measurement: self.doc.measurement,
         }
@@ -580,6 +605,7 @@ impl Studio {
         self.doc.ac = edit.ac;
         self.doc.thermal = edit.thermal;
         self.doc.heat = edit.heat;
+        self.doc.fringing = edit.fringing;
         self.doc.sweep_settings = edit.sweep_settings;
         self.doc.measurement = edit.measurement;
         self.doc.circuit = edit.graph;

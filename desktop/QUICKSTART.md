@@ -34,6 +34,10 @@ Open `examples/assembly.wlproj` for a 25 to 50 kW load step with **Core & insula
 
 Open `examples/local-loss.wlproj` to switch between **Specific loss** and **Flux density**. On the lower map the circle marks the peak source cell and the diamond marks the hottest core node. Select a step in **Thermal trace** and return to **Core loss** to check both temperatures. **Core loss CSV** exports the magnetic triangles.
 
+Select **Overview → DAB gap example** to run the 15 kW comparison. Click a bar to pin a turn. Switch **H1 / H3** to inspect the field at each frequency. The bars sum all orders. Change **Core air gap** and press F5 to compare again. Use **Turn loss CSV** for individual foils and **Harmonics CSV** for each frequency.
+
+Open `examples/fringing.wlproj`. Under **Gap fringing**, switch between **Gapped** and **Ungapped** at equal RMS flux. Hover over a bar and use **Gap turns CSV** to export the per-turn differences. Keep these no-load results separate from the loaded DAB loss.
+
 The [repository](https://github.com/chongliujia/WattLattice) includes build instructions, solver validation and scripts to check the exported data.
 
 ## 中文快速入门
@@ -55,5 +59,9 @@ The [repository](https://github.com/chongliujia/WattLattice) includes build inst
 打开 `examples/assembly.wlproj`，查看 25 kW 升至 50 kW 的「磁芯与绝缘」示例。在「材料分区」点击剖面检查匝间与层间绝缘，在「热响应」对比铜箔与磁芯热点。「窗口至磁芯」为正表示热量流入等效磁芯框。关闭「瞬态热仿真」按 F5 查看稳态。示例采用均匀分布的 N87 铁损，绝缘参数未经实测校准。
 
 打开 `examples/local-loss.wlproj`，切换「比损耗」和「磁密」。下图圆圈标出热源最强的单元，菱形标出磁芯最高温度节点。在「热响应」选中时间步，返回「局部铁损」对比两处温度。「局部铁损 CSV」按三角形导出结果。
+
+点击「工程总览 → 带载气隙示例」自动运行 15 kW 对照。点击柱子固定一匝，切换 H1 和 H3 查看不同频率的场图，柱状图显示各阶合计。修改「磁芯气隙」后按 F5 复算。可分别导出「带载逐匝 CSV」和「带载谐波 CSV」。
+
+打开 `examples/fringing.wlproj`，在「气隙边缘场」中切换「有气隙」和「无气隙」，比较相同磁密下的空载损耗。悬停查看逐匝差异，点击「气隙逐匝 CSV」导出。空载对照结果不与带载 DAB 铜损相加。
 
 [中文操作手册](README.zh-CN.md)

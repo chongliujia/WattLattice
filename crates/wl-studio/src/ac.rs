@@ -4,6 +4,8 @@
 //! each retained harmonic, then solves for one common bridge phase shift.
 //! Turn feedback also updates per-foil conductivity from the window heat field.
 mod feedback;
+pub mod fringing;
+pub mod loaded;
 mod transient;
 pub use feedback::{Feedback, FeedbackStep};
 use serde::{Deserialize, Serialize};
@@ -119,6 +121,8 @@ pub struct Input {
     pub heat: Option<HeatRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core: Option<CoreSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fringing: Option<fringing::Spec>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -139,6 +143,21 @@ pub struct Cell {
     pub eddy_a_mm2: f64,
     pub loss_w_cm3: f64,
     pub b_mt: f64,
+}
+impl Cell {
+    fn scaled(c: ac::Cell, [re, im]: [f64; 2], rms_a: f64, conductivity: &[f64]) -> Self {
+        Self {
+            turn: c.foil,
+            j_a_mm2: c.j_sq.sqrt() * rms_a * 1e-6,
+            j_mean_re_a_mm2: (c.j[0] * re - c.j[1] * im) * 1e-6,
+            j_mean_im_a_mm2: (c.j[0] * im + c.j[1] * re) * 1e-6,
+            eddy_a_mm2: c.eddy_sq.sqrt() * rms_a * 1e-6,
+            loss_w_cm3: c
+                .foil
+                .map_or(0., |t| c.j_sq * rms_a.powi(2) / conductivity[t] * 1e-6),
+            b_mt: c.b_sq.sqrt() * rms_a * 1e3,
+        }
+    }
 }
 #[derive(Debug, Serialize)]
 pub struct Harmonic {
@@ -326,9 +345,14 @@ pub struct Output {
     pub dc_w: f64,
     pub primary_w: f64,
     pub secondary_w: f64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub harmonics: Vec<Harmonic>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heat: Option<Box<crate::heat::Output>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fringing: Option<Box<fringing::Report>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loaded_gap: Option<Box<loaded::Study>>,
 }
 impl Harmonic {
     pub fn mesh_change(&self) -> f64 {
@@ -381,6 +405,9 @@ impl Output {
     }
 
     pub fn mesh_change(&self) -> f64 {
+        if let Some(study) = &self.loaded_gap {
+            return study.mesh_change();
+        }
         self.harmonics
             .iter()
             .map(Harmonic::mesh_change)
@@ -543,7 +570,8 @@ pub(crate) fn sweep_branches(
 
 impl Input {
     /// Progress reports (harmonic order, resolution) before every mesh.
-    /// (0, 0) checks cancellation and (0, 1) starts the optional thermal field.
+    /// (0, 0) checks cancellation. Order zero with positive resolution starts
+    /// a gap pair at that resolution, or the mutually exclusive heat field (1).
     pub fn solve(&self, mut progress: impl FnMut(u32, usize) -> bool) -> Result<Output, String> {
         self.solve_traced(
             |_, _, order, resolution| progress(order, resolution),
@@ -573,6 +601,9 @@ impl Input {
     ) -> Result<Output, String> {
         if self.schema != "wl.ac-foil.v1" {
             return Err("未知铜箔算例版本".into());
+        }
+        if self.fringing.is_some() && (!self.settings.dab || self.heat.is_some()) {
+            return Err(fringing::NEED_FIXED.into());
         }
         let assembly = self.heat.and_then(|h| h.assembly);
         if self.core.is_some() != assembly.is_some() {
@@ -608,9 +639,25 @@ impl Input {
             );
         }
         let foil = FoilWindow::prepare(&request, s, None)?;
-        self.solve_at(&foil, &request, None, None, &mut |n, res| {
-            progress(0, s.temperature_c, n, res)
-        })
+        if let Some(spec) = self.fringing {
+            spec.check(foil.window.height_m * 1e3)?;
+            if spec.loaded {
+                if !s.coupled {
+                    return Err(loaded::NEED_COUPLED.into());
+                }
+                return loaded::solve(spec, &foil, s, &mut |phase, order, res| {
+                    progress(phase, s.temperature_c, order, res)
+                });
+            }
+        }
+        let mut stage = |n, res| progress(0, s.temperature_c, n, res);
+        let mut output = self.solve_at(&foil, &request, None, None, &mut stage)?;
+        if let Some(spec) = self.fringing {
+            let study = spec.solve(&foil, s.resolution, &mut stage)?;
+            output.fringing = Some(Box::new(study));
+            output.schema = "wl.ac-foil-results.v7";
+        }
+        Ok(output)
     }
 
     fn solve_at(
@@ -716,6 +763,8 @@ impl Input {
             secondary_w: 0.,
             harmonics: vec![],
             heat: None,
+            fringing: None,
+            loaded_gap: None,
         };
         for (index, (branch, imposed, coarse, f)) in fields.into_iter().enumerate() {
             if !progress(0, 0) {
@@ -753,17 +802,7 @@ impl Input {
             let cells = f
                 .cells
                 .into_iter()
-                .map(|c| Cell {
-                    turn: c.foil,
-                    j_a_mm2: c.j_sq.sqrt() * rms_a * 1e-6,
-                    j_mean_re_a_mm2: (c.j[0] * re - c.j[1] * im) * 1e-6,
-                    j_mean_im_a_mm2: (c.j[0] * im + c.j[1] * re) * 1e-6,
-                    eddy_a_mm2: c.eddy_sq.sqrt() * rms_a * 1e-6,
-                    loss_w_cm3: c
-                        .foil
-                        .map_or(0., |t| c.j_sq * rms_a.powi(2) / foil.turn_sigma[t] * 1e-6),
-                    b_mt: c.b_sq.sqrt() * rms_a * 1e3,
-                })
+                .map(|c| Cell::scaled(c, [re, im], rms_a, &foil.turn_sigma))
                 .collect();
             let mesh_skin_mm = f.delta_m * 1e3;
             let turn_skin_mm: Vec<_> = if local {

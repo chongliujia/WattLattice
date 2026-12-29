@@ -340,6 +340,7 @@ fn foil_grid_reuses_each_frequency_and_preserves_the_baseline() {
     let one = crate::ac::Input {
         schema: "wl.ac-foil.v1".into(),
         core: None,
+        fringing: None,
         heat: None,
         window,
         settings,

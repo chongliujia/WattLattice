@@ -62,10 +62,15 @@ impl Band {
 
     /// Unpivoted LDLᵀ for grounded passive K + jM. Transpose here is ordinary
     /// transpose. Conjugating a multiplier would change the diffusion equation.
-    pub(super) fn solve(mut self, rhs: &mut [C], mut active: impl FnMut() -> bool) -> Result<()> {
+    /// All right-hand sides share this one factorization.
+    pub(super) fn solve_many<const K: usize>(
+        mut self,
+        rhs: &mut [Vec<C>; K],
+        mut active: impl FnMut() -> bool,
+    ) -> Result<()> {
         let (n, w, s) = (self.n, self.width, self.stride);
         let len = n + s - w;
-        if rhs.len() != len {
+        if K == 0 || rhs.iter().any(|b| b.len() != len) {
             return Err(Error::Invalid("AC right hand side size"));
         }
         for i in 0..len {
@@ -80,7 +85,7 @@ impl Band {
             if !inv.is_finite() || inv == C::ZERO {
                 return Err(Error::Numerical("singular AC pivot"));
             }
-            let b = rhs[i];
+            let b: [C; K] = std::array::from_fn(|j| rhs[j][i]);
             // Foils are spatially ordered. At early pivots many later turn
             // columns are still exactly zero, so skip those trailing updates.
             let used = turns
@@ -95,7 +100,9 @@ impl Band {
                 let target = &mut tail[(j - 1) * s..j * s];
                 subtract(&mut target[..m - j], multiplier, &nodes[j..m]);
                 subtract(&mut target[w..w + used], multiplier, &turns[..used]);
-                rhs[i + j] -= multiplier * b;
+                for (column, pivot) in rhs.iter_mut().zip(b) {
+                    column[i + j] -= multiplier * pivot;
+                }
                 nodes[j] = multiplier;
             }
             for j in (i + 1).saturating_sub(n)..used {
@@ -109,10 +116,14 @@ impl Band {
                     multiplier,
                     &turns[j..used],
                 );
-                rhs[n + j] -= multiplier * b;
+                for (column, pivot) in rhs.iter_mut().zip(b) {
+                    column[n + j] -= multiplier * pivot;
+                }
                 turns[j] = multiplier;
             }
-            rhs[i] = b * inv;
+            for (column, pivot) in rhs.iter_mut().zip(b) {
+                column[i] = pivot * inv;
+            }
         }
 
         // The forward substitution and diagonal scaling were folded into
@@ -122,18 +133,20 @@ impl Band {
                 return Err(Error::Cancelled);
             }
             let (nodes, turns) = self.data[i * s..(i + 1) * s].split_at(w);
-            let mut value = rhs[i];
-            for j in 1..n.saturating_sub(i).min(w) {
-                value -= nodes[j] * rhs[i + j];
+            for rhs in rhs.iter_mut() {
+                let mut value = rhs[i];
+                for j in 1..n.saturating_sub(i).min(w) {
+                    value -= nodes[j] * rhs[i + j];
+                }
+                let first = (i + 1).saturating_sub(n);
+                for (&a, &x) in turns[first..].iter().zip(&rhs[n + first..]) {
+                    value -= a * x;
+                }
+                if !value.is_finite() {
+                    return Err(Error::Numerical("non-finite AC solution"));
+                }
+                rhs[i] = value;
             }
-            let first = (i + 1).saturating_sub(n);
-            for (&a, &x) in turns[first..].iter().zip(&rhs[n + first..]) {
-                value -= a * x;
-            }
-            if !value.is_finite() {
-                return Err(Error::Numerical("non-finite AC solution"));
-            }
-            rhs[i] = value;
         }
         Ok(())
     }
@@ -180,11 +193,45 @@ mod tests {
             }
             a.pin(gauge);
             rhs[gauge] = C::ZERO;
-            a.solve(&mut rhs, || true).unwrap();
+            let mut batch = [rhs];
+            a.solve_many(&mut batch, || true).unwrap();
+            let [rhs] = batch;
             for (value, expected) in rhs.iter().zip(x) {
                 assert!((*value - expected).norm() < 1e-12);
             }
         }
+    }
+
+    #[test]
+    fn independent_rhs_share_one_elimination() {
+        let matrix = || {
+            let mut a = Band::new(3, 1, 2).unwrap();
+            for i in 0..5 {
+                a.add(i, i, C::new(3., 0.5));
+                if i < 4 {
+                    a.add(i, i + 1, C::new(-0.8, 0.2));
+                }
+            }
+            a.add(0, 4, C::new(0., -0.5));
+            a
+        };
+        let mut batch = [vec![C::ZERO; 5], vec![C::ZERO; 5]];
+        batch[0][3] = C::ONE;
+        batch[1][4] = C::new(2., -4.);
+        let independent = batch.clone().map(|b| {
+            let mut one = [b];
+            matrix().solve_many(&mut one, || true).unwrap();
+            let [x] = one;
+            x
+        });
+        matrix().solve_many(&mut batch, || true).unwrap();
+        assert_eq!(batch, independent);
+        assert_ne!(batch[0], batch[1]);
+        batch[1].pop();
+        assert!(matches!(
+            matrix().solve_many(&mut batch, || true),
+            Err(Error::Invalid(_))
+        ));
     }
 
     #[test]
@@ -203,14 +250,14 @@ mod tests {
         }
         let a = Band::new(2, 1, 1).unwrap();
         assert!(matches!(
-            a.solve(&mut [C::ZERO; 2], || true),
+            a.solve_many(&mut [vec![C::ZERO; 2]], || true),
             Err(Error::Invalid(_))
         ));
         for pivot in [C::ZERO, C::new(f64::NAN, 0.)] {
             let mut a = Band::new(1, 0, 0).unwrap();
             a.add(0, 0, pivot);
             assert!(matches!(
-                a.solve(&mut [C::ONE], || true),
+                a.solve_many(&mut [vec![C::ONE]], || true),
                 Err(Error::Numerical(_))
             ));
         }
@@ -224,7 +271,7 @@ mod tests {
         }
         let mut calls = 0;
         assert_eq!(
-            a.solve(&mut [C::ONE; 65], || {
+            a.solve_many(&mut [vec![C::ONE; 65]], || {
                 calls += 1;
                 calls < 2
             }),

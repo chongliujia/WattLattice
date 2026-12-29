@@ -1,0 +1,11 @@
+空载基波	No-load fundamental
+空载电流	No-load current
+涡流损耗	Eddy loss
+有气隙	Gapped
+无气隙	Ungapped
+逐匝涡流损耗变化	Eddy loss change per turn
+至气隙	To gap
+网格差	Mesh shift
+空载对照，副边开路。两组保持相同的磁密有效值，箭头由无气隙指向有气隙。网格差取粗细网格涡流增量之差的绝对值。	Open secondary at equal RMS flux density. Arrows go from ungapped to gapped. Mesh shift is the absolute difference in incremental eddy loss between coarse and fine grids.
+两种工况共用同一色标，颜色按单元有效值的平方根分布。白线表示原边电流达到峰值时的磁通线。	Both cases share a square-root colour scale for cell RMS values. White contours trace flux at the primary current peak.
+涡流损耗增量	Eddy loss change

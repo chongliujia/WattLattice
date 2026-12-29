@@ -198,6 +198,9 @@ impl Input {
             return Err("未知电磁热算例版本".into());
         }
         self.settings.check()?;
+        if self.ac.fringing.is_some() {
+            return Err(ac::fringing::NEED_FIXED.into());
+        }
         if self.ac.core.is_some() {
             return Err("磁芯热场与双节点热网络不能同时启用".into());
         }
@@ -221,6 +224,7 @@ impl Input {
             settings: self.ac.settings,
             heat: None,
             core: None,
+            fringing: None,
         };
         let mut steps: Vec<Step> = vec![];
         let mut lo = self.settings.ambient_c;

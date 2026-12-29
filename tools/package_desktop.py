@@ -108,7 +108,7 @@ def package(output: Path, target=None):
         for fixture in ("circuit/bridge-jitter.wlproj", "circuit/bridge-turnoff.wlproj",
                         "ac/dab-foil.wlproj", "ac/dab-thermal.wlproj", "ac/dab-heat.wlproj",
                         "ac/turn-feedback.wlproj", "ac/transient.wlproj", "ac/assembly.wlproj",
-                        "ac/local-loss.wlproj"):
+                        "ac/local-loss.wlproj", "ac/fringing.wlproj", "ac/loaded-gap.wlproj"):
             shutil.copyfile(ROOT / "fixtures" / fixture, examples / Path(fixture).name)
         if mac:
             app = stage / "WattLattice.app"

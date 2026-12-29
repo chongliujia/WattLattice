@@ -5,9 +5,14 @@ mod core_loss_plot;
 mod coupled_plot;
 mod feedback;
 mod feedback_plot;
+mod fringing;
+mod fringing_plot;
+pub(crate) use fringing::GapSettings;
 mod heat;
 mod heat_plot;
+mod loaded;
 mod material_plot;
+mod pending;
 mod temperature;
 mod thermal_plot;
 mod time_plot;
@@ -135,6 +140,7 @@ struct Snapshot {
     excitation: Excitation,
     thermal: Option<thermal::Settings>,
     heat: Option<HeatRequest>,
+    fringing: Option<GapSettings>,
 }
 impl From<&Project> for Snapshot {
     fn from(d: &Project) -> Self {
@@ -144,6 +150,7 @@ impl From<&Project> for Snapshot {
             excitation: excitation(d),
             thermal: d.thermal,
             heat: d.heat,
+            fringing: d.fringing,
         }
     }
 }
@@ -157,6 +164,7 @@ enum Display {
     Temperature,
     Materials,
     CoreLoss,
+    Fringing,
     Feedback,
     Transient,
 }
@@ -173,6 +181,7 @@ pub struct Panel {
     display: Display,
     last_thermal: thermal::Settings,
     last_heat: HeatRequest,
+    last_gap: GapSettings,
     last_assembly: wl_studio::heat::AssemblySettings,
     last_time: TransientSettings,
     replay: transient::Replay,
@@ -202,6 +211,10 @@ impl Panel {
     #[cfg(feature = "walkthrough")]
     pub fn showing_heat(&self) -> bool {
         self.display == Display::Thermal
+    }
+    #[cfg(feature = "walkthrough")]
+    pub fn showing_fringing(&self) -> bool {
+        self.display == Display::Fringing
     }
     #[cfg(feature = "walkthrough")]
     pub fn showing_local_loss(&self) -> bool {
@@ -243,7 +256,8 @@ impl Panel {
             .worker
             .as_ref()
             .map_or(self.time, |w| w.start.elapsed());
-        let fine = self.submitted.unwrap().ac.resolution;
+        let submitted = self.submitted.unwrap();
+        let fine = submitted.ac.resolution;
         band(ui, "本次求解用时");
         let mut steps = vec![("准备激励".to_owned(), Duration::ZERO)];
         for stage in &self.stages {
@@ -255,7 +269,9 @@ impl Panel {
             if stage.step > 0 && steps.len() > stage.step {
                 continue;
             }
-            let title = if stage.step > 0 {
+            let title = if submitted.fringing.is_some_and(|s| s.loaded) {
+                loaded::stage(stage, fine)
+            } else if stage.step > 0 {
                 let dt = self
                     .submitted
                     .and_then(|s| s.heat)
@@ -263,6 +279,8 @@ impl Panel {
                     .unwrap()
                     .dt_s;
                 format!("#{}   ·   {:.3} s", stage.step, stage.step as f64 * dt)
+            } else if stage.order == 0 && submitted.fringing.is_some() {
+                fringing::stage(stage.resolution, fine).into()
             } else if stage.order == 0 {
                 "二维稳态导热".into()
             } else if stage.iteration > 0 {
@@ -307,7 +325,7 @@ impl Panel {
         );
     }
 }
-fn case(d: &Project) -> Result<Request, String> {
+fn validate(d: &Project) -> Result<(), String> {
     d.design.check()?;
     d.ac.check()?;
     d.check_heat()?;
@@ -317,6 +335,23 @@ fn case(d: &Project) -> Result<Request, String> {
             "逐匝模型仅支持铜箔，请在绕组设计器中检查两侧导体。利兹线需要独立的股线模型。".into(),
         );
     }
+    if excitation(d) == Excitation::Invalid {
+        return Err("请先检查 DAB 电路连线，或切换到正弦电流".into());
+    }
+    if let Some(g) = d.fringing {
+        g.spec(&d.design)?;
+    }
+    if let Some(settings) = d.thermal {
+        settings.check()?;
+        if !d.ac.coupled {
+            return Err("电热迭代需要开启频变阻抗耦合".into());
+        }
+    }
+    Ok(())
+}
+
+fn case(d: &Project) -> Result<Request, String> {
+    validate(d)?;
     let mut window = d.design.window();
     match excitation(d) {
         Excitation::Circuit {
@@ -330,14 +365,14 @@ fn case(d: &Project) -> Result<Request, String> {
                 window["dab"]["resistance_mohm"] = resistance_mohm.into();
             }
         }
-        Excitation::Invalid => return Err("请先检查 DAB 电路连线，或切换到正弦电流".into()),
-        Excitation::Reference | Excitation::Sine => {}
+        Excitation::Invalid | Excitation::Reference | Excitation::Sine => {}
     }
     let mut ac = Input {
         schema: "wl.ac-foil.v1".into(),
         window,
         settings: d.ac,
         heat: d.heat,
+        fringing: d.fringing.map(|g| g.spec(&d.design)).transpose()?,
         core: d
             .heat
             .and_then(|h| h.assembly)
@@ -349,10 +384,6 @@ fn case(d: &Project) -> Result<Request, String> {
             }),
     };
     if let Some(settings) = d.thermal {
-        settings.check()?;
-        if !d.ac.coupled {
-            return Err("电热迭代需要开启频变阻抗耦合".into());
-        }
         // The independent fixed-temperature study keeps its setpoint in the
         // project. In a thermal case the first AC field always starts at ambient.
         ac.settings.temperature_c = settings.ambient_c;
@@ -509,7 +540,17 @@ impl Studio {
                 None => serde_json::to_vec(&r.ac),
             }
             .map_err(|e| e.to_string()),
+            LoadedTurnsCsv | LoadedHarmonicsCsv => {
+                let data = r.ac.loaded_gap.as_deref().ok_or("请先求解带载气隙对照")?;
+                Ok(if kind == LoadedTurnsCsv {
+                    loaded::turns_csv(data)
+                } else {
+                    loaded::harmonics_csv(data)
+                })
+            }
+            AcCsv if r.ac.loaded_gap.is_some() => Err("请使用带载谐波或逐匝 CSV".into()),
             AcCsv => Ok(csv(&r.ac, r.thermal.as_ref()).into_bytes()),
+            FringingCsv => fringing::csv(&r.ac),
             LocalLossCsv => assembly::local_csv(&r.ac),
             MaterialsCsv => assembly::csv(&r.ac),
             TransientCsv | TimeTurnsCsv => {
@@ -551,6 +592,15 @@ impl Studio {
         if self.ac.running() {
             return;
         }
+        let data = match case(&self.doc) {
+            Ok(input) => input,
+            Err(e) => {
+                self.ac.controls = true;
+                self.ac.export_note = None;
+                self.log(e);
+                return;
+            }
+        };
         self.ac.result = None;
         self.ac.stages.clear();
         self.ac.history = false;
@@ -561,14 +611,6 @@ impl Studio {
         self.ac.replay = Default::default();
         self.ac.status = "准备逐匝网格".into();
         self.error.clear();
-        let data = match case(&self.doc) {
-            Ok(input) => input,
-            Err(e) => {
-                self.ac.status = e.clone();
-                self.log(e);
-                return;
-            }
-        };
         let (tx, receive) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let start = Instant::now();
@@ -645,7 +687,13 @@ impl Studio {
                         .ac
                         .submitted
                         .is_some_and(|snapshot| snapshot.heat.is_some_and(|h| h.feedback));
-                    let text = if let Some(t) = self
+                    let text = if let Some(snap) = self
+                        .ac
+                        .submitted
+                        .filter(|s| s.fringing.is_some_and(|g| g.loaded))
+                    {
+                        loaded::stage(&stage, snap.ac.resolution)
+                    } else if let Some(t) = self
                         .ac
                         .submitted
                         .and_then(|s| s.heat)
@@ -659,6 +707,12 @@ impl Studio {
                             stage.step as f64 * t.dt_s,
                             stage.iteration
                         )
+                    } else if let Some(snapshot) = self
+                        .ac
+                        .submitted
+                        .filter(|s| order == 0 && s.fringing.is_some())
+                    {
+                        fringing::stage(res, snapshot.ac.resolution).into()
                     } else if local && order == 0 {
                         format!("逐匝反馈 {}    ·    映射铜损并求解温度场", stage.iteration)
                     } else if local {
@@ -698,7 +752,11 @@ impl Studio {
                                     time.as_secs_f64() * 1000.,
                                     output.ac.loss_w
                                 );
-                                self.ac.display = if assembly::local(&output.ac).is_some() {
+                                self.ac.display = if output.ac.fringing.is_some()
+                                    || output.ac.loaded_gap.is_some()
+                                {
+                                    Display::Fringing
+                                } else if assembly::local(&output.ac).is_some() {
                                     Display::CoreLoss
                                 } else if output.ac.transient.is_some() {
                                     Display::Transient
@@ -767,7 +825,8 @@ impl Studio {
             action = Some(Winding);
         }
         let source = excitation(&self.doc);
-        let can_sweep = self.doc.thermal.is_none()
+        let can_sweep = self.doc.fringing.is_none()
+            && self.doc.thermal.is_none()
             && !self.doc.heat.is_some_and(|h| h.feedback)
             && self.doc.ac.coupled
             && matches!(source, Excitation::Circuit { .. });
@@ -811,6 +870,12 @@ impl Studio {
                 .layout(Layout::right_to_left(Align::Center)),
         );
         actions.spacing_mut().item_spacing.x = 8.;
+        let before = Snapshot::from(&self.doc);
+        let invalid = if self.ac.submitted == Some(before) {
+            None
+        } else {
+            validate(&self.doc).err()
+        };
         if self.ac.running() {
             ui.ctx().request_repaint_after(Duration::from_millis(35));
             if actions
@@ -820,30 +885,32 @@ impl Studio {
                 self.ac.cancel();
             }
         } else if actions
-            .add(
+            .add_enabled(
+                invalid.is_none(),
                 Button::new(RichText::new(crate::i18n::tr("运行求解    F5")).color(WHITE))
                     .fill(TEAL),
             )
+            .on_disabled_hover_text(crate::i18n::tr(invalid.as_deref().unwrap_or_default()))
             .clicked()
         {
             action = Some(Run);
         }
         let ready = self.ac.current(&self.doc).is_some();
-        for (kind, label) in [
-            (
-                AcCsv,
-                if self.doc.heat.is_some_and(|h| h.transient.is_some()) {
-                    "末步损耗 CSV"
-                } else {
-                    "损耗 CSV"
-                },
-            ),
-            (AcResults, "场数据"),
-            (AcInput, "导出算例"),
-        ] {
+        let table = if self.doc.fringing.is_some_and(|g| g.loaded) {
+            (LoadedTurnsCsv, "带载逐匝 CSV")
+        } else if self.doc.fringing.is_some() && self.ac.display == Display::Fringing {
+            (FringingCsv, "气隙逐匝 CSV")
+        } else if self.doc.fringing.is_some() {
+            (AcCsv, "DAB 损耗 CSV")
+        } else if self.doc.heat.is_some_and(|h| h.transient.is_some()) {
+            (AcCsv, "末步损耗 CSV")
+        } else {
+            (AcCsv, "损耗 CSV")
+        };
+        for (kind, label) in [table, (AcResults, "场数据"), (AcInput, "导出算例")] {
             if actions
                 .add_enabled(
-                    kind == AcInput || ready,
+                    (kind == AcInput && invalid.is_none()) || ready,
                     Button::new(crate::i18n::tr(label)),
                 )
                 .on_hover_text(crate::i18n::tr(kind.info().1))
@@ -871,8 +938,15 @@ impl Studio {
             self.ac_controls(ui, r);
             line(&p, r.right_top(), r.right_bottom(), BORDER);
         }
-        let dirty = !self.ac.matches(&self.doc);
+        let now = Snapshot::from(&self.doc);
+        let dirty = self.ac.submitted != Some(now);
         let valid = self.ac.result.as_deref().filter(|_| !dirty);
+        let closed = fringing_plot::closed(ui);
+        let issue = if before == now {
+            invalid
+        } else {
+            validate(&self.doc).err()
+        };
         if show_summary {
             let r = Rect::from_min_max(center.right_top(), body.max);
             let mut rail = ui.new_child(UiBuilder::new().max_rect(r));
@@ -889,6 +963,10 @@ impl Studio {
                     .show(&mut rail, |ui| {
                         if history {
                             self.ac.timeline(ui);
+                            if let Some(data) = &output.loaded_gap {
+                                loaded::history(ui, data);
+                                return;
+                            }
                             band(ui, "各阶铜损    ·    粗 / 细网格");
                             for h in &output.harmonics {
                                 row(
@@ -897,6 +975,12 @@ impl Studio {
                                     &format!("{:.2} / {:.2} W", h.coarse_w, h.loss_w),
                                 );
                             }
+                        } else if let Some(study) = &output.loaded_gap {
+                            if loaded::summary(ui, study, closed) {
+                                action = Some(LoadedHarmonicsCsv);
+                            }
+                        } else if self.ac.display == Display::Fringing {
+                            fringing::summary(ui, output.fringing.as_deref().unwrap(), closed);
                         } else if self.ac.display == Display::CoreLoss {
                             if assembly::local_summary(ui, output, self.ac.replay.selected) {
                                 action = Some(LocalLossCsv);
@@ -968,13 +1052,29 @@ impl Studio {
                 self.ac.selected = selected;
                 self.ac.history = history;
             } else {
-                band(&mut rail, "求解进度");
-                let msg = if dirty {
-                    "参数已修改，请按 F5 复算"
+                if dirty {
+                    band(&mut rail, "下次求解");
+                    let d = &self.doc.design;
+                    row(&mut rail, "基波频率", &format!("{} kHz", d.khz));
+                    if self.doc.ac.dab {
+                        row(&mut rail, now.target_label(), &format!("{} kW", d.kw));
+                    }
+                    if self.doc.fringing.is_some() {
+                        row(&mut rail, "磁芯气隙", &format!("{} mm", d.geometry.gap_mm));
+                    }
+                    note(
+                        &mut rail,
+                        "复算完成后可导出新结果。撤销修改可恢复上次结果。",
+                        MUTED,
+                    );
                 } else {
-                    &self.ac.status
-                };
-                note(&mut rail, msg, if self.ac.running() { BLUE } else { WARN });
+                    band(&mut rail, "求解进度");
+                    note(
+                        &mut rail,
+                        &self.ac.status,
+                        if self.ac.running() { BLUE } else { WARN },
+                    );
+                }
                 if !dirty && (self.ac.running() || !self.ac.stages.is_empty()) {
                     ScrollArea::vertical()
                         .id_salt("ac-progress")
@@ -986,7 +1086,10 @@ impl Studio {
         let status = Rect::from_min_max(body.left_bottom(), area.max);
         let color;
         let mut footer;
-        if let Some(solution) = valid {
+        if let Some(study) = valid.and_then(|s| s.ac.loaded_gap.as_deref()) {
+            loaded::show(ui, center, study, &mut self.ac.selected);
+            (color, footer) = loaded::status(study, self.ac.time);
+        } else if let Some(solution) = valid {
             let output = &solution.ac;
             let h = &output.harmonics[self.ac.selected];
             let controls = Rect::from_min_size(center.min, vec2(center.width(), 46.));
@@ -1017,6 +1120,13 @@ impl Studio {
                     crate::i18n::tr("材料分区"),
                 );
             }
+            if output.fringing.is_some() {
+                strip.selectable_value(
+                    &mut self.ac.display,
+                    Display::Fringing,
+                    crate::i18n::tr("气隙边缘场"),
+                );
+            }
             if assembly::local(output).is_some() {
                 strip.selectable_value(
                     &mut self.ac.display,
@@ -1042,7 +1152,11 @@ impl Studio {
                 strip.selectable_value(
                     &mut self.ac.display,
                     Display::Point,
-                    crate::i18n::tr("耦合工作点"),
+                    crate::i18n::tr(if output.fringing.is_some() {
+                        "窗口工作点"
+                    } else {
+                        "耦合工作点"
+                    }),
                 );
                 strip.separator();
             }
@@ -1123,7 +1237,9 @@ impl Studio {
             let surface = Rect::from_min_max(controls.left_bottom(), center.max);
             p.rect_filled(surface, 0, rgb(0xf7fafc));
             line(&p, surface.left_top(), surface.right_top(), BORDER);
-            if self.ac.display == Display::CoreLoss {
+            if self.ac.display == Display::Fringing {
+                fringing_plot::draw(ui, surface, output.fringing.as_deref().unwrap(), None);
+            } else if self.ac.display == Display::CoreLoss {
                 core_loss_plot::show(
                     ui,
                     surface,
@@ -1173,73 +1289,82 @@ impl Studio {
             } else {
                 ac_plot::plot(ui, surface, h, self.ac.mode, self.ac.mesh);
             }
-            let peak = matches!(output.excitation_status, "PEAK_LIMIT" | "BAND_PEAK_LIMIT")
-                || output.transient.as_ref().is_some_and(|t| {
-                    t.steps
-                        .iter()
-                        .any(|s| s.peak_a.is_some_and(|a| a > self.doc.design.limit))
-                });
-            let high = self.doc.ac.dab && output.loss_w > self.doc.design.kw * 100.;
-            let sensitive = output
-                .coupled
-                .as_ref()
-                .is_some_and(|p| p.peak_limit_sensitive());
-            let too_hot = output
-                .heat
-                .as_ref()
-                .is_some_and(|field| field.peak_c > 180.);
-            color = if too_hot || peak || sensitive || high || output.mesh_change() > 0.03 {
-                WARN
+            if self.ac.display == Display::Fringing {
+                let gap = output.fringing.as_ref().unwrap();
+                color = if fringing::sensitive(gap) { WARN } else { TEAL };
+                footer = format!(
+                    "气隙对照完成   {:.0} ms    ·    副边开路    ·    不计入带载 DAB 铜损",
+                    self.ac.time.as_secs_f64() * 1000.
+                );
             } else {
-                TEAL
-            };
-            let mut notes = vec![crate::i18n::tr(format!(
-                "求解完成   {:.0} ms    ·    最大网格变化 {:.2}%",
-                self.ac.time.as_secs_f64() * 1000.,
-                100. * output.mesh_change()
-            ))];
-            if let Some(t) = &solution.thermal {
-                notes.push(crate::i18n::tr(format!(
-                    "热平衡    ·    {} 次迭代",
-                    t.steps.len()
-                )));
-            }
-            if let Some(trace) = &output.transient {
-                notes.push(crate::i18n::tr(format!(
-                    "瞬态 {} 步    ·    末步 {:.3} s",
-                    trace.steps.len(),
-                    trace.steps.last().unwrap().time_s
-                )));
-            } else if let Some(fb) = &output.feedback {
-                notes.push(crate::i18n::tr(format!(
-                    "逐匝收敛    ·    {} 次迭代",
-                    fb.steps.len()
-                )));
-            }
-            if too_hot {
-                notes.push(crate::i18n::tr("热点超出铜电导率模型范围"));
-            }
-            if peak {
-                notes.push(crate::i18n::tr(if output.coupled.is_some() {
-                    "带限峰值超限"
+                let peak = matches!(output.excitation_status, "PEAK_LIMIT" | "BAND_PEAK_LIMIT")
+                    || output.transient.as_ref().is_some_and(|t| {
+                        t.steps
+                            .iter()
+                            .any(|s| s.peak_a.is_some_and(|a| a > self.doc.design.limit))
+                    });
+                let high = self.doc.ac.dab && output.loss_w > self.doc.design.kw * 100.;
+                let sensitive = output
+                    .coupled
+                    .as_ref()
+                    .is_some_and(|p| p.peak_limit_sensitive());
+                let too_hot = output
+                    .heat
+                    .as_ref()
+                    .is_some_and(|field| field.peak_c > 180.);
+                color = if too_hot || peak || sensitive || high || output.mesh_change() > 0.03 {
+                    WARN
                 } else {
-                    "DAB 峰值超限"
+                    TEAL
+                };
+                let mut notes = vec![crate::i18n::tr(format!(
+                    "求解完成   {:.0} ms    ·    最大网格变化 {:.2}%",
+                    self.ac.time.as_secs_f64() * 1000.,
+                    100. * output.mesh_change()
+                ))];
+                if let Some(t) = &solution.thermal {
+                    notes.push(crate::i18n::tr(format!(
+                        "热平衡    ·    {} 次迭代",
+                        t.steps.len()
+                    )));
+                }
+                if let Some(trace) = &output.transient {
+                    notes.push(crate::i18n::tr(format!(
+                        "瞬态 {} 步    ·    末步 {:.3} s",
+                        trace.steps.len(),
+                        trace.steps.last().unwrap().time_s
+                    )));
+                } else if let Some(fb) = &output.feedback {
+                    notes.push(crate::i18n::tr(format!(
+                        "逐匝收敛    ·    {} 次迭代",
+                        fb.steps.len()
+                    )));
+                }
+                if too_hot {
+                    notes.push(crate::i18n::tr("热点超出铜电导率模型范围"));
+                }
+                if peak {
+                    notes.push(crate::i18n::tr(if output.coupled.is_some() {
+                        "带限峰值超限"
+                    } else {
+                        "DAB 峰值超限"
+                    }));
+                }
+                if sensitive {
+                    notes.push(crate::i18n::tr("峰值超限判断随阶次改变"));
+                }
+                if high {
+                    notes.push(crate::i18n::tr("铜损超过目标功率的 10%"));
+                }
+                notes.push(crate::i18n::tr(if output.coupled.is_some() {
+                    "带限峰值仅供初筛"
+                } else if self.doc.ac.dab {
+                    "仅计所选谐波，损耗未反馈至 DAB"
+                } else {
+                    "正弦电流激励，仅计窗口直段"
                 }));
+                footer = notes.join("    ·    ");
             }
-            if sensitive {
-                notes.push(crate::i18n::tr("峰值超限判断随阶次改变"));
-            }
-            if high {
-                notes.push(crate::i18n::tr("铜损超过目标功率的 10%"));
-            }
-            notes.push(crate::i18n::tr(if output.coupled.is_some() {
-                "带限峰值仅供初筛"
-            } else if self.doc.ac.dab {
-                "仅计所选谐波，损耗未反馈至 DAB"
-            } else {
-                "正弦电流激励，仅计窗口直段"
-            }));
-            footer = notes.join("    ·    ");
         } else if let Some(worker) = self.ac.worker.as_ref().filter(|w| {
             !dirty
                 && (!w.trials.is_empty() || !w.frames.is_empty())
@@ -1290,6 +1415,11 @@ impl Studio {
                 worker.start.elapsed().as_secs_f64() * 1000.,
                 self.ac.status
             );
+        } else if dirty && !self.ac.running() && issue.is_none() {
+            color = BLUE;
+            footer = "参数已修改，请按 F5 复算".into();
+            action =
+                pending::show(ui, center, self.ac.submitted, now, !self.undo.is_empty()).or(action);
         } else {
             p.rect_filled(center, 0, rgb(0xf7fafc));
             let running = self.ac.running();
@@ -1302,7 +1432,11 @@ impl Studio {
                 26.,
                 color,
             );
-            let msg = if dirty {
+            let msg = if dirty && running {
+                "正在求解修改前的参数"
+            } else if let Some(error) = issue.as_deref() {
+                error
+            } else if dirty {
                 "参数已修改，请按 F5 复算"
             } else {
                 self.ac.status.as_str()
@@ -1311,11 +1445,19 @@ impl Studio {
                 UiBuilder::new()
                     .max_rect(Rect::from_center_size(
                         middle + vec2(0., 12.),
-                        vec2(center.width().min(485.) - 24., 50.),
+                        vec2(center.width().min(485.) - 24., 68.),
                     ))
                     .layout(Layout::top_down(Align::Center)),
             );
             hint.colored_label(color, crate::i18n::tr(msg));
+            if !running
+                && issue.is_some()
+                && compact
+                && !show_settings
+                && hint.button(crate::i18n::tr("检查参数")).clicked()
+            {
+                self.ac.controls = true;
+            }
             if let Some(w) = &self.ac.worker {
                 ui.ctx().request_repaint_after(Duration::from_millis(35));
                 footer = format!(
@@ -1323,6 +1465,26 @@ impl Studio {
                     w.start.elapsed().as_secs_f64() * 1000.,
                     msg
                 );
+                if let Some(s) = self
+                    .ac
+                    .submitted
+                    .filter(|s| s.fringing.is_some_and(|g| g.loaded))
+                {
+                    let total = 4 * s.ac.max_order.div_ceil(2) as usize;
+                    let completed = self.ac.stages.len().saturating_sub(1);
+                    hint.add_space(7.);
+                    hint.add(
+                        ProgressBar::new(completed as f32 / total as f32)
+                            .desired_width(240.)
+                            .fill(TEAL)
+                            .text(format!(
+                                "{}   {} / {}",
+                                crate::i18n::tr("已完成阶段"),
+                                completed,
+                                total
+                            )),
+                    );
+                }
                 Spinner::new().color(TEAL).paint_at(
                     ui,
                     Rect::from_center_size(middle + vec2(0., 67.), vec2(20., 20.)),
@@ -1330,6 +1492,9 @@ impl Studio {
             } else {
                 footer = msg.into();
             }
+        }
+        if dirty {
+            self.ac.export_note = None;
         }
         if let Some((msg, at)) = &self.ac.export_note {
             if let Some(remaining) = Duration::from_secs(3).checked_sub(at.elapsed()) {
@@ -1438,20 +1603,26 @@ impl Studio {
             {
                 s.coupled = false;
                 self.doc.thermal = None;
+                self.doc.fringing = None;
             }
         }
         input(ui, "基波频率", &mut d.khz, "kHz", 0.001..=10000., 1.);
         if s.dab {
             let local = self.doc.heat.is_some_and(|field| field.feedback);
-            if local {
+            let loaded = self.doc.fringing.is_some_and(|g| g.loaded);
+            if local || loaded {
                 s.coupled = true;
             }
             line_controls(ui)
                 .add_enabled(
-                    !local,
+                    !local && !loaded,
                     Checkbox::new(&mut s.coupled, crate::i18n::tr("频变阻抗耦合")),
                 )
-                .on_disabled_hover_text(crate::i18n::tr("逐匝反馈需要开启 DAB 频变阻抗耦合"))
+                .on_disabled_hover_text(crate::i18n::tr(if loaded {
+                    wl_studio::ac::loaded::NEED_COUPLED
+                } else {
+                    "逐匝反馈需要开启 DAB 频变阻抗耦合"
+                }))
                 .on_hover_text(crate::i18n::tr(
                     "用各阶铜箔交流电阻与漏感重新求解目标功率下的移相角和电流。仅影响交流铜损页。",
                 ));
@@ -1460,7 +1631,11 @@ impl Studio {
             }
             let mut enabled = self.doc.thermal.is_some();
             if line_controls(ui)
-                .checkbox(&mut enabled, crate::i18n::tr("电热迭代"))
+                .add_enabled(
+                    self.doc.fringing.is_none(),
+                    Checkbox::new(&mut enabled, crate::i18n::tr("电热迭代")),
+                )
+                .on_disabled_hover_text(crate::i18n::tr("请先取消对比磁芯气隙，再启用热仿真。"))
                 .on_hover_text(crate::i18n::tr(
                     "根据绕组温度反复求解交流场和 DAB 电流。启用时同时开启频变阻抗耦合。",
                 ))
@@ -1480,10 +1655,29 @@ impl Studio {
                     self.doc.thermal = None;
                 }
             }
-            row(ui, "目标功率", &format!("{} kW", d.kw));
+            if loaded {
+                input(ui, "目标功率", &mut d.kw, "kW", 0.001..=1e6, 0.5);
+            } else {
+                row(
+                    ui,
+                    if self.doc.fringing.is_some() {
+                        "窗口目标"
+                    } else {
+                        "目标功率"
+                    },
+                    &format!("{} kW", d.kw),
+                );
+            }
             row(ui, "两侧电压", &format!("{} / {} V", d.vin, d.vout));
             let mut modes = line_controls(ui);
-            modes.colored_label(MUTED, crate::i18n::tr("最高阶"));
+            modes.colored_label(
+                MUTED,
+                crate::i18n::tr(if !loaded && self.doc.fringing.is_some() {
+                    "窗口阶次"
+                } else {
+                    "最高阶"
+                }),
+            );
             for n in [1, 3, 5, 7] {
                 modes.selectable_value(&mut s.max_order, n, crate::i18n::tr(n.to_string()));
             }
@@ -1492,7 +1686,11 @@ impl Studio {
         }
         let mut enabled = self.doc.heat.is_some();
         if line_controls(ui)
-            .checkbox(&mut enabled, crate::i18n::tr("二维温度场"))
+            .add_enabled(
+                self.doc.fringing.is_none(),
+                Checkbox::new(&mut enabled, crate::i18n::tr("二维温度场")),
+            )
+            .on_disabled_hover_text(crate::i18n::tr("请先取消对比磁芯气隙，再启用热仿真。"))
             .on_hover_text(crate::i18n::tr(
                 "将各阶窗口铜损映射到同一网格。开启逐匝电热反馈后可选瞬态热仿真。",
             ))
@@ -1559,6 +1757,16 @@ impl Studio {
             }
             self.ac.last_heat = *field;
         }
+        if s.dab {
+            fringing::controls(
+                ui,
+                d,
+                &mut self.doc.fringing,
+                &mut self.ac.last_gap,
+                self.doc.thermal.is_none() && self.doc.heat.is_none(),
+                &mut s.coupled,
+            );
+        }
         band(ui, "铜箔参数");
         let fixed = self.doc.thermal.is_none() && !self.doc.heat.is_some_and(|h| h.feedback);
         if fixed {
@@ -1591,7 +1799,9 @@ impl Studio {
             "副边单匝铜厚",
             &format!("{:.3} mm", s.fill * d.ts / d.ns as f64),
         );
-        row(ui, "等效直段", &format!("{} mm", d.length));
+        if !self.doc.fringing.is_some_and(|g| g.loaded) {
+            row(ui, "等效直段", &format!("{} mm", d.length));
+        }
         band(ui, "网格与模型");
         {
             let mut modes = line_controls(ui);
@@ -1608,7 +1818,7 @@ impl Studio {
             "每匝铜箔在厚度方向占一个匝距，余量分到两面作为绝缘。各匝电流独立约束。",
             MUTED,
         );
-        if self.doc.thermal.is_none() && self.doc.heat.is_none() {
+        if self.doc.thermal.is_none() && self.doc.heat.is_none() && self.doc.fringing.is_none() {
             note(ui,"窗口壁按理想高磁导边界处理。忽略端部、磁芯损耗及温升。涡流分量为扣除每匝均匀电流后的部分。",MUTED);
         }
     }

@@ -399,6 +399,159 @@ fn turn_feedback_and_two_node_controls_switch_in_both_languages() {
 }
 
 #[test]
+fn gap_comparison_defaults_to_loaded_and_preserves_results_after_invalid_f5() {
+    in_both_languages(|ctx, mut s| {
+        s.doc.ac.resolution = 2;
+        s.doc.ac.max_order = 3;
+        s.saved = s.doc.clone();
+        s.perform(AcLoss, &ctx);
+        wait_for_ac(&mut s);
+        let baseline = s.ac_export(AcCsv).unwrap();
+        let spacing = s.doc.design.gap;
+        click_label(&ctx, &mut s, "对比磁芯气隙");
+        assert!(s.doc.fringing.unwrap().loaded && s.doc.ac.coupled);
+        assert_eq!(s.doc.design.geometry.gap_mm, 0.);
+
+        // Exercise the actual shortcut handler at a width where settings are collapsible.
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(960., 630.))),
+            events: vec![Event::Key {
+                key: Key::F5,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let out = ctx.run(input, |ctx| {
+            eframe::App::update(&mut s, ctx, &mut eframe::Frame::_new_kittest());
+        });
+        assert!(!s.ac.running());
+        assert!(out.shapes.iter().any(|item| {
+            matches!(&item.shape, Shape::Text(t) if t.galley.text().trim() == i18n::tr("对比磁芯气隙"))
+        }));
+        for label in ["导出算例", "场数据", "带载逐匝 CSV"] {
+            click_label(&ctx, &mut s, label);
+            assert!(s.browser.is_none(), "{label}");
+        }
+        for action in [
+            AcInput,
+            AcResults,
+            AcCsv,
+            FringingCsv,
+            LoadedTurnsCsv,
+            LoadedHarmonicsCsv,
+        ] {
+            assert!(s.ac_export(action).is_err(), "{action:?}");
+        }
+        s.perform(Undo, &ctx);
+        assert!(!s.dirty() && !s.ac.running());
+        assert_eq!(s.ac_export(AcCsv).unwrap(), baseline);
+
+        click_label(&ctx, &mut s, "对比磁芯气隙");
+        click_label(&ctx, &mut s, "将磁芯气隙设为 1 mm");
+        assert_eq!(s.doc.design.geometry.gap_mm, 1.);
+        assert_eq!(s.doc.design.gap, spacing);
+        assert!(s.ac_export(AcInput).is_ok());
+        assert!(s.ac_export(AcResults).is_err());
+        click_label(&ctx, &mut s, "重新求解");
+        wait_for_ac(&mut s);
+        let turns = s.ac_export(LoadedTurnsCsv).unwrap();
+        let spectrum = s.ac_export(LoadedHarmonicsCsv).unwrap();
+        assert!(s.ac_export(AcCsv).is_err() && s.ac_export(FringingCsv).is_err());
+        click_label(&ctx, &mut s, "带载逐匝 CSV");
+        assert_eq!(s.browser.take().unwrap().action, LoadedTurnsCsv);
+        // The gap study holds copper temperature fixed. Neither heat option
+        // may silently remove the comparison or invalidate the current CSV.
+        click_label(&ctx, &mut s, "电热迭代");
+        click_label(&ctx, &mut s, "二维温度场");
+        assert!(s.doc.heat.is_none() && s.doc.thermal.is_none());
+        assert_eq!(s.ac_export(LoadedTurnsCsv).unwrap(), turns);
+        click_label(&ctx, &mut s, "空载");
+        assert!(!s.doc.fringing.unwrap().loaded);
+        for action in [AcResults, LoadedTurnsCsv, LoadedHarmonicsCsv, FringingCsv] {
+            assert!(s.ac_export(action).is_err(), "{action:?}");
+        }
+        click_label(&ctx, &mut s, "撤销修改");
+        assert!(s.doc.fringing.unwrap().loaded && !s.ac.running());
+        assert_eq!(s.ac_export(LoadedTurnsCsv).unwrap(), turns);
+        assert_eq!(s.ac_export(LoadedHarmonicsCsv).unwrap(), spectrum);
+    });
+}
+
+#[test]
+fn gap_example_can_be_cancelled_without_replacing_an_unsaved_project() {
+    in_both_languages(|ctx, mut s| {
+        let old = s.edit();
+        s.doc.design.gap = 2.6;
+        s.record_edit(old, false);
+        let before = s.doc.clone();
+        click_label(&ctx, &mut s, "带载气隙示例");
+        assert_eq!(s.pending, Some(GapExample));
+        click_label(&ctx, &mut s, "取消");
+        assert!(s.pending.is_none() && s.dirty() && !s.ac.running());
+        assert_eq!(s.doc, before);
+        s.perform(Undo, &ctx);
+        assert!(!s.dirty());
+        click_label(&ctx, &mut s, "带载气隙示例");
+        assert_eq!(s.workspace(), AcLoss);
+        assert!(s.path.is_none() && !s.dirty());
+        assert_eq!(
+            s.ac_export(AcInput).unwrap(),
+            include_bytes!("../../fixtures/ac/loaded-gap.json")
+        );
+        wait_for_ac(&mut s);
+        assert!(s.ac_export(LoadedTurnsCsv).is_ok());
+        assert!(s.ac_export(LoadedHarmonicsCsv).is_ok());
+    });
+}
+
+#[test]
+fn gap_comparison_is_a_saved_edit_and_cannot_export_stale_fields() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    (s.doc, _) = Project::parse(include_bytes!("../../fixtures/ac/fringing.wlproj")).unwrap();
+    assert_eq!(
+        s.ac_export(AcInput).unwrap(),
+        include_bytes!("../../fixtures/ac/fringing.json")
+    );
+    s.doc.ac.resolution = 2;
+    s.saved = s.doc.clone();
+    s.perform(AcLoss, &ctx);
+    wait_for_ac(&mut s);
+    let csv = String::from_utf8(s.ac_export(FringingCsv).unwrap()).unwrap();
+    assert_eq!(csv.lines().count(), 19);
+    assert!(csv
+        .lines()
+        .last()
+        .unwrap()
+        .starts_with("wl.fringing-turns.v1,simulation,18,true,"));
+    assert!(s.ac_export(LocalLossCsv).is_err());
+    s.doc.fringing.as_mut().unwrap().padding_mm *= 2.;
+    assert!(s.dirty());
+    for action in [FringingCsv, AcResults, AcCsv] {
+        assert!(s.ac_export(action).is_err());
+    }
+    s.doc.fringing = s.saved.fringing;
+    click_label(&ctx, &mut s, "对比磁芯气隙");
+    assert!(s.dirty() && s.doc.fringing.is_none());
+    assert!(s.ac_export(FringingCsv).is_err());
+    s.perform(Undo, &ctx);
+    assert!(!s.dirty());
+    assert_eq!(s.ac_export(FringingCsv).unwrap(), csv.as_bytes());
+    let copy = Project::parse(&serde_json::to_vec(&s.doc).unwrap())
+        .unwrap()
+        .0;
+    assert_eq!(s.doc.fringing, copy.fringing);
+    s.doc.design.geometry.gap_mm = 0.;
+    assert!(s.ac_export(AcInput).is_err());
+    s.doc.design.geometry.gap_mm = 1.;
+    s.doc.design.geometry.toroid = true;
+    assert!(s.ac_export(AcInput).is_err());
+}
+
+#[test]
 fn local_flux_mode_and_project_geometry_invalidate_the_same_exports() {
     let ctx = Context::default();
     let mut s = Studio::new(&ctx, None, None);

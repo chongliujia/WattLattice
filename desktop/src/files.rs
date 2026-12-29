@@ -31,12 +31,16 @@ pub enum Action {
     OperatingCsv,
     OperatingJson,
     AcLoss,
+    GapExample,
+    LoadedTurnsCsv,
+    LoadedHarmonicsCsv,
     AcInput,
     AcResults,
     AcCsv,
     ThermalCsv,
     HeatCsv,
     FeedbackCsv,
+    FringingCsv,
     LocalLossCsv,
     MaterialsCsv,
     TransientCsv,
@@ -140,12 +144,16 @@ impl Action {
             MeasurementCsv => ("table-2", "含噪波形 CSV"),
             CircuitCsv => ("table-2", "电路波形 CSV"),
             AcLoss => ("zap", "交流铜损"),
+            GapExample => ("zap", "带载气隙示例"),
+            LoadedTurnsCsv => ("table-2", "带载逐匝 CSV"),
+            LoadedHarmonicsCsv => ("table-2", "带载谐波 CSV"),
             AcInput => ("file-down", "交流算例 JSON"),
             AcResults => ("database", "交流场 JSON"),
             AcCsv => ("table-2", "谐波铜损 CSV"),
             ThermalCsv => ("table-2", "电热迭代 CSV"),
             HeatCsv => ("table-2", "逐匝温度 CSV"),
             FeedbackCsv => ("table-2", "逐匝迭代 CSV"),
+            FringingCsv => ("table-2", "气隙逐匝 CSV"),
             LocalLossCsv => ("table-2", "局部铁损 CSV"),
             MaterialsCsv => ("table-2", "材料 CSV"),
             TransientCsv => ("table-2", "瞬态 CSV"),
@@ -209,9 +217,12 @@ impl Action {
             AcInput => "ac-input.json",
             AcResults => "ac-results.json",
             AcCsv => "ac-loss.csv",
+            LoadedTurnsCsv => "loaded-turns.csv",
+            LoadedHarmonicsCsv => "loaded-harmonics.csv",
             ThermalCsv => "thermal-steps.csv",
             HeatCsv => "turn-temperatures.csv",
             FeedbackCsv => "turn-feedback.csv",
+            FringingCsv => "fringing-turns.csv",
             LocalLossCsv => "local-loss.csv",
             MaterialsCsv => "materials.csv",
             TransientCsv => "transient.csv",
@@ -302,6 +313,12 @@ impl Browser {
             b.refresh();
         }
         b
+    }
+    pub fn suggest_name(&mut self, stem: &str) {
+        self.name = format!(
+            "{}.wlproj",
+            Self::available_name(Path::new(&self.dir), stem)
+        );
     }
     pub fn set_error(&mut self, message: String) {
         self.err = message;

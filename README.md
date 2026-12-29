@@ -30,6 +30,7 @@ The development profile keeps the desktop UI unoptimized and optimizes the numer
 
 - **Language** defaults to English. Click **中文** in the top bar for Simplified Chinese or **EN** to switch back. The app remembers this preference locally and leaves project files unchanged.
 - **New project** opens with Ctrl+N or Cmd+N. Choose a name, directory and initial circuit, then click **Create** to save a `.wlproj` file. Start blank or choose DAB, buck, boost, full bridge, LLC or series RLC.
+- **Try a transformer study** from **Overview → DAB gap example**. This opens a separate copy and runs the [15 kW comparison](#can-one-foil-run-at-higher-loss-while-total-loss-falls) automatically.
 - **Run** a simulation in **Circuits** by selecting a component, editing its values and pressing F5. In **Scope**, Space pauses or resumes playback. **Full** reveals the complete record and **Loop** repeats the same samples.
 - **Navigation** uses Ctrl or Cmd with 1, 2 or 3 for **Overview**, **Circuits** and **Magnetics**. Projects reopen in the saved workspace. A project saved from **Tasks** reopens in **Overview** because task history only lasts for the session. The initial font size is 13 px. Adjust it in **Magnetics → View**. New projects inherit the current size.
 
@@ -180,6 +181,26 @@ Open the [local N87 loss project](fixtures/ac/local-loss.wlproj). **Core loss** 
 At 120 s the peak source cell centre is **38.17 °C**, while the hottest core node is **55.17 °C**. Heat from the winding also enters the core. The integrated iron loss is **6.1130 W** versus **6.3551 W** for uniform flux on this same design. The earlier project uses a different cross section and mass. This model requires an ungapped rounded rectangle and 15–60 mT in every ferrite triangle.
 
 **Core loss CSV** exports one row per magnetic element. Run `python3 -B tools/check_local_loss.py --compare runs/local-study --bundle` after building `wl-engine` for the [uniform and refined mesh comparison](tools/check_local_loss.py). [Assumptions, mapping and checks](docs/validation.md#27-局部铁损与热源映射) (中文).
+
+### Can one foil run at higher loss while total loss falls?
+
+Choose **Overview → DAB gap example** or open the [15 kW project](fixtures/ac/loaded-gap.wlproj). Both cores deliver the same power. The solver adjusts the phase shift separately for each core. With a 1 mm gap, the simulated straight-section copper loss falls from **144.01 to 140.36 W**. The nearest primary turn, **P12**, rises from **0.95 to 1.70 W**.
+
+![Loaded comparison with a lower total and the largest rise marked at P12](docs/images/loaded-gap-en.png)
+
+- Click a bar to pin a turn. Switch **Gapped / Ungapped** or **H1 / H3** to inspect its field. Click the bar again to release it. The bars sum all solved orders.
+- Edit the target power or gap, review the changes and press **F5**. **Undo edit** steps back through the edits. **Turn loss CSV** exports the per-turn totals and **Harmonics CSV** exports the operating points by frequency.
+- The example uses a linear 2D model at fixed temperature with harmonics 1 and 3. It excludes core loss, saturation and end turns. After building `wl-engine`, run `python3 -B tools/check_loaded_gap.py --bundle` to check both ports and create `WattLattice-loaded-gap.zip` with the fields, CSVs and checksums. [Model and validation](docs/validation.md#29-等功率带载气隙对照) (中文).
+
+### Which foil is most sensitive to a core gap?
+
+Open the [gap comparison](fixtures/ac/fringing.wlproj) in **AC Loss → Gap fringing**. Switch between **Gapped** and **Ungapped** on the same colour scale. Hover over a bar to locate its foil. **Gap turns CSV** saves the signed change in eddy loss for each turn.
+
+![Gap detail at 50 kHz and the eddy loss difference for each of 18 foil turns](docs/images/fringing-en.png)
+
+With the secondary open at **53.07 mT RMS**, a **1 mm** cut in the right leg increases simulated eddy loss by **2.219 W** over the 150 mm straight section. The nearest foil, P12, accounts for **56.7%**. This comparison includes the change in magnetizing current. Keep it separate from the loaded DAB loss.
+
+The model uses a linear square-corner frame and a finite air box. After building `wl-engine`, run `python3 -B tools/check_fringing.py --sensitivity --bundle` to verify the fields and generate `WattLattice-fringing.zip` with 90 turn records across five gap lengths. [Assumptions, mesh checks and export format](docs/validation.md#28-气隙边缘场与空载涡流损耗) (中文).
 
 ## Generate scope datasets
 

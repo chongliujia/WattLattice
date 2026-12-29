@@ -139,7 +139,7 @@ RLC 串联	Series RLC
     /    有未保存的更改	    /    Unsaved changes
 点击进入画布，放置元件或选择电路模板	Open the canvas to add parts or choose a template
 打开原理图	Open schematic
-{} ∶ {} 匝   ·   间距 {} mm   ·   {}	{} ∶ {} turns   ·   Gap {} mm   ·   {}
+{} ∶ {} 匝   ·   层间距 {} mm   ·   {}	{} ∶ {} turns   ·   Layer spacing {} mm   ·   {}
 编辑磁件	Edit magnetics
 磁芯有限元	Core FEM
 ＋ 空白原理图	＋ Blank circuit

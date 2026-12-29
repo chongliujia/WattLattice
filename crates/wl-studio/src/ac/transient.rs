@@ -178,6 +178,7 @@ impl Input {
             settings: self.settings,
             heat: Some(heat),
             core: self.core.clone(),
+            fringing: None,
         };
         // Keep the two load levels independent of the previous interval.
         let nominal = if self.settings.dab {

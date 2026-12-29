@@ -1,8 +1,11 @@
 //! Frequency-domain, 2D magnetoquasistatic FEM for series foil conductors.
-//! Bilinear rectangular elements, ideal high-permeability window boundary.
+//! Bilinear rectangular elements with an ideal high-permeability window
+//! boundary, or an explicit linear ferrite frame for fringing comparisons.
 //! RMS phasors with exp(+jωt). All blocks are individual insulated turns.
 //! Their signed ampere_turns specify total RMS A, not uniform source densities.
 mod band;
+pub mod fringing;
+pub mod ports;
 
 use band::Band;
 use num_complex::Complex64 as C;
@@ -12,7 +15,7 @@ use wl_types::{positive, Error, Result};
 
 const MAX_TURNS: usize = 128;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Cell {
     pub foil: Option<usize>,
     /// Spatial mean of complex axial RMS current density, A/m².
@@ -41,7 +44,7 @@ pub struct Field {
     pub current_error: f64,
 }
 
-fn axis(w: &Window, delta: f64, res: usize, across: bool) -> Result<Vec<f64>> {
+fn axis(w: &Window, delta: f64, res: usize, across: bool, gap: Option<f64>) -> Result<Vec<f64>> {
     let end = if across { w.width_m } else { w.height_m };
     let mut breaks = vec![0., end];
     for b in &w.blocks {
@@ -52,21 +55,39 @@ fn axis(w: &Window, delta: f64, res: usize, across: bool) -> Result<Vec<f64>> {
         };
         breaks.extend([a, (a + h).min(end)]);
     }
+    if let Some(g) = gap.filter(|_| !across) {
+        // Keep the two pole faces and the flux measurement line exactly on
+        // nodes even if a foil boundary coincides to rounding precision.
+        for p in [(end - g) * 0.5, end * 0.5, (end + g) * 0.5] {
+            breaks.retain(|&y| (y - p).abs() > 1e-12 * end);
+            breaks.push(p);
+        }
+    }
     breaks.sort_by(f64::total_cmp);
     breaks.dedup_by(|a, b| (*a - *b).abs() <= 1e-12 * end);
     let mut out = vec![0.];
-    let step = delta / res as f64;
     for pair in breaks.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         let width = b - a;
         let mid = (a + b) * 0.5;
-        // Resolve skin depth across each conductor. Along foil height and
-        // outside the copper, grade away from material boundaries.
-        if across
+        let copper = across
             && w.blocks
                 .iter()
-                .any(|s| s.x_m < mid && mid < s.x_m + s.width_m)
-        {
+                .any(|s| s.x_m < mid && mid < s.x_m + s.width_m);
+        let mut step = delta / res as f64;
+        if let Some(g) = gap {
+            let at_gap = if across {
+                !copper && b == end
+            } else {
+                a <= (end + g) * 0.5 && b >= (end - g) * 0.5
+            };
+            if at_gap {
+                step = step.min(g / (4. * res as f64));
+            }
+        }
+        // Resolve skin depth across each conductor. Along foil height and
+        // outside the copper, grade away from material boundaries.
+        if copper {
             let n = ((width / step - 1e-10).ceil() as usize).max(res);
             if n > 4096 - out.len() {
                 return Err(Error::MeshTooLarge);
@@ -149,6 +170,32 @@ pub fn solve_turns(
     resolution: usize,
     mut active: impl FnMut() -> bool,
 ) -> Result<Field> {
+    let delta = validate(
+        w,
+        frequency_hz,
+        turn_conductivity_s_m,
+        mesh_conductivity_s_m,
+        resolution,
+    )?;
+    if !active() {
+        return Err(Error::Cancelled);
+    }
+    let mesh = Mesh {
+        delta,
+        xs: axis(w, delta, resolution, true, None)?,
+        ys: axis(w, delta, resolution, false, None)?,
+        mirror_y: false,
+    };
+    solve_mesh(w, frequency_hz, turn_conductivity_s_m, mesh, None, active).map(|(field, _)| field)
+}
+
+fn validate(
+    w: &Window,
+    frequency_hz: f64,
+    turn_conductivity_s_m: &[f64],
+    mesh_conductivity_s_m: f64,
+    resolution: usize,
+) -> Result<f64> {
     if w.blocks.len() > MAX_TURNS {
         return Err(Error::MeshTooLarge);
     }
@@ -170,141 +217,326 @@ pub fn solve_turns(
     let omega = TAU * frequency_hz;
     let delta = (2. / (omega * mesh_conductivity_s_m * MU_0)).sqrt();
     positive(delta, "skin depth")?;
-    if !active() {
-        return Err(Error::Cancelled);
-    }
-    let xs = axis(w, delta, resolution, true)?;
-    let ys = axis(w, delta, resolution, false)?;
-    let (nx, ny) = (xs.len(), ys.len());
-    let nodes = nx * ny;
-    let n = w.blocks.len();
-    let mut k = Band::new(nodes, ny + 1, n)?;
-    let mut rhs = vec![C::ZERO; nodes + n];
-    let mut dc = 0.;
-    for (t, turn) in w.blocks.iter().enumerate() {
-        let sigma = turn_conductivity_s_m[t];
-        rhs[nodes + t] = C::from(MU_0 * turn.ampere_turns);
-        dc += turn.ampere_turns.powi(2) / (sigma * turn.width_m * turn.height_m);
-    }
-    let mut region = Vec::with_capacity((nx - 1) * (ny - 1));
-    for (y, sy) in ys.windows(2).enumerate() {
-        if !active() {
-            return Err(Error::Cancelled);
+    Ok(delta)
+}
+
+#[derive(Clone, Debug)]
+struct Mesh {
+    delta: f64,
+    xs: Vec<f64>,
+    ys: Vec<f64>,
+    /// The complete y axis is retained for field export.
+    mirror_y: bool,
+}
+
+impl Mesh {
+    fn ny(&self) -> usize {
+        if self.mirror_y {
+            self.ys.len().div_ceil(2)
+        } else {
+            self.ys.len()
         }
-        for (x, sx) in xs.windows(2).enumerate() {
-            let (dx, dy) = (sx[1] - sx[0], sy[1] - sy[0]);
-            let (u, v) = ((sx[0] + sx[1]) * 0.5, (sy[0] + sy[1]) * 0.5);
-            let foil = w.blocks.iter().position(|b| {
-                u > b.x_m && u < b.x_m + b.width_m && v > b.y_m && v < b.y_m + b.height_m
-            });
-            region.push(foil);
-            let kappa = foil.map_or(0., |t| omega * turn_conductivity_s_m[t] * MU_0);
-            let ids = element(x, y, ny);
-            for i in 0..4 {
-                for j in i..4 {
-                    let (s, m) = coefficients(i, j, dx, dy);
-                    k.add(ids[i], ids[j], C::new(s, kappa * m));
+    }
+
+    fn copies(&self) -> f64 {
+        if self.mirror_y {
+            2.
+        } else {
+            1.
+        }
+    }
+}
+
+/// Common Q1 solve. The returned potential is in elimination order, y-fast.
+fn solve_mesh(
+    w: &Window,
+    frequency_hz: f64,
+    turn_conductivity_s_m: &[f64],
+    mesh: Mesh,
+    frame: Option<fringing::Geometry>,
+    mut active: impl FnMut() -> bool,
+) -> Result<(Field, Vec<C>)> {
+    let problem = Problem {
+        w,
+        omega: TAU * frequency_hz,
+        turn_conductivity_s_m,
+        frame,
+    };
+    let currents: Vec<_> = w.blocks.iter().map(|t| C::from(t.ampere_turns)).collect();
+    let [solution] = problem.solve(&mesh, [&currents], &mut active)?;
+    problem.integrate(mesh, solution, &currents, active)
+}
+
+struct Problem<'a> {
+    w: &'a Window,
+    omega: f64,
+    turn_conductivity_s_m: &'a [f64],
+    frame: Option<fringing::Geometry>,
+}
+
+impl Problem<'_> {
+    fn material(&self, sx: &[f64], sy: &[f64]) -> (Option<usize>, f64) {
+        let (u, v) = ((sx[0] + sx[1]) * 0.5, (sy[0] + sy[1]) * 0.5);
+        let foil = self.w.blocks.iter().position(|b| {
+            u > b.x_m && u < b.x_m + b.width_m && v > b.y_m && v < b.y_m + b.height_m
+        });
+        let nu = self
+            .frame
+            .map_or(1., |geometry| geometry.relative_reluctivity(self.w, u, v));
+        (foil, nu)
+    }
+
+    /// Keep the unexpanded potential and turn gradients. Each RHS is a
+    /// separate physical excitation of the same linear system.
+    fn solve<const N: usize>(
+        &self,
+        mesh: &Mesh,
+        currents: [&[C]; N],
+        mut active: impl FnMut() -> bool,
+    ) -> Result<[Vec<C>; N]> {
+        let Self {
+            w,
+            omega,
+            turn_conductivity_s_m,
+            frame,
+        } = *self;
+        let mirror_y = mesh.mirror_y;
+        let xs = &mesh.xs;
+        let nx = xs.len();
+        let ny = mesh.ny();
+        if nx * mesh.ys.len() > 150_000 {
+            return Err(Error::MeshTooLarge);
+        }
+        let rows = &mesh.ys[..ny];
+        let nodes = nx * ny;
+        let n = w.blocks.len();
+        let mut k = Band::new(nodes, ny + 1, n)?;
+        // For a symmetric frame the midplane has zero normal derivative.
+        // Each turn's current is divided equally between the two halves.
+        let mut rhs = currents.map(|drive| {
+            let mut column = vec![C::ZERO; nodes + n];
+            for (b, &current) in column[nodes..].iter_mut().zip(drive) {
+                *b = current * MU_0 / mesh.copies();
+            }
+            column
+        });
+        // In a closed high-µ frame Q/P can exceed 10^5. Subtracting the
+        // nearly identical q_t and A_z in finite precision then corrupts P.
+        // Change basis before assembly: A = a + φ q_0, q_t = d_t + q_0
+        // (d_0 = 0). The lift φ is one throughout the copper, so its column
+        // cancels exactly in the mass matrix. It couples only via stiffness.
+        // Its RHS is the sum of the original current constraints.
+        let lift = frame.map(|geometry| {
+            for column in &mut rhs {
+                column[nodes] = column[nodes..].iter().sum();
+            }
+            xs.iter()
+                .flat_map(|&x| rows.iter().map(move |&y| geometry.lift(w, x, y)))
+                .collect::<Vec<_>>()
+        });
+        for (y, sy) in rows.windows(2).enumerate() {
+            if !active() {
+                return Err(Error::Cancelled);
+            }
+            for (x, sx) in xs.windows(2).enumerate() {
+                let (dx, dy) = (sx[1] - sx[0], sy[1] - sy[0]);
+                let (foil, nu) = self.material(sx, sy);
+                let kappa = foil.map_or(0., |t| omega * turn_conductivity_s_m[t] * MU_0);
+                let ids = element(x, y, ny);
+                for i in 0..4 {
+                    for j in i..4 {
+                        let (s, m) = coefficients(i, j, dx, dy);
+                        let s = s * nu;
+                        k.add(ids[i], ids[j], C::new(s, kappa * m));
+                        if let Some(phi) = &lift {
+                            // A Q1 stiffness row sums to zero. Form Kφ and
+                            // φᵀKφ from differences to preserve this identity.
+                            let d = phi[ids[j]] - phi[ids[i]];
+                            if d != 0. {
+                                k.add(ids[i], nodes, C::from(s * d));
+                                k.add(ids[j], nodes, C::from(-s * d));
+                                k.add(nodes, nodes, C::from(-s * d * d));
+                            }
+                        }
+                    }
+                }
+                // Unknown q_t = -grad_z(V_t)/(jω) has the same units as A_z.
+                // J_t = jωσ(q_t - A_z). The last row enforces ∫J_t dS = I_t.
+                if let Some(t) = foil.filter(|&t| t != 0 || lift.is_none()) {
+                    let a = C::new(0., kappa * dx * dy);
+                    k.add(nodes + t, nodes + t, a);
+                    for i in ids {
+                        k.add(i, nodes + t, -a * 0.25);
+                    }
                 }
             }
-            // Unknown q_t = -grad_z(V_t)/(jω) has the same units as A_z.
-            // J_t = jωσ(q_t - A_z). The last row enforces ∫J_t dS = I_t.
-            if let Some(t) = foil {
-                let a = C::new(0., kappa * dx * dy);
-                k.add(nodes + t, nodes + t, a);
-                for i in ids {
-                    k.add(i, nodes + t, -a * 0.25);
+        }
+        if frame.is_some() {
+            // Zero A_z on the entire exterior. This finite air box represents
+            // the remote return path of the unbalanced magnetizing current.
+            for x in 0..nx {
+                k.pin(x * ny);
+                if !mirror_y {
+                    k.pin(x * ny + ny - 1);
+                }
+            }
+            let end = if mirror_y { ny } else { ny - 1 };
+            for y in 1..end {
+                k.pin(y);
+                k.pin((nx - 1) * ny + y);
+            }
+        } else {
+            k.pin(0);
+        }
+        k.solve_many(&mut rhs, &mut active)?;
+        if let Some(phi) = lift {
+            for column in &mut rhs {
+                let q0 = column[nodes];
+                for (a, &p) in column.iter_mut().zip(&phi) {
+                    *a += q0 * p;
+                }
+                for q in &mut column[nodes + 1..] {
+                    *q += q0;
                 }
             }
         }
+        Ok(rhs)
     }
-    k.pin(0);
-    k.solve(&mut rhs, &mut active)?;
-    let mut current = vec![C::ZERO; n];
-    let mut loss = vec![0.; n];
-    let mut reactive = 0.;
-    let mut cells = Vec::with_capacity(region.len());
-    let mut circulating = 0.;
-    for (y, sy) in ys.windows(2).enumerate() {
-        if !active() {
-            return Err(Error::Cancelled);
-        }
-        for (x, sx) in xs.windows(2).enumerate() {
-            let (dx, dy) = (sx[1] - sx[0], sy[1] - sy[0]);
-            let area = dx * dy;
-            let a = element(x, y, ny).map(|i| rhs[i]);
-            let b_sq = linear_sq(a[1] - a[0], a[3] - a[2]) / dy.powi(2)
-                + linear_sq(a[2] - a[0], a[3] - a[1]) / dx.powi(2);
-            reactive += omega / MU_0 * b_sq * area;
-            let foil = region[y * (nx - 1) + x];
-            let mut cell = Cell {
-                foil,
-                j: [0.; 2],
-                j_sq: 0.,
-                eddy_sq: 0.,
-                b_sq,
-            };
-            if let Some(t) = foil {
-                let turn = w.blocks[t];
-                let sigma = turn_conductivity_s_m[t];
-                let uniform = turn.ampere_turns / (turn.width_m * turn.height_m);
-                let j = a.map(|v| C::new(0., omega * sigma) * (rhs[nodes + t] - v));
-                let avg = j.iter().sum::<C>() * 0.25;
-                cell.j = [avg.re, avg.im];
-                cell.j_sq = mean_square(j);
-                cell.eddy_sq = mean_square(j.map(|v| v - uniform));
-                current[t] += avg * area;
-                loss[t] += cell.j_sq * area / sigma;
-                circulating += cell.eddy_sq * area / sigma;
+
+    /// Perform all quadratic operations after any complex superposition.
+    fn integrate(
+        &self,
+        mesh: Mesh,
+        mut rhs: Vec<C>,
+        drive: &[C],
+        mut active: impl FnMut() -> bool,
+    ) -> Result<(Field, Vec<C>)> {
+        let Self {
+            w,
+            omega,
+            turn_conductivity_s_m,
+            ..
+        } = *self;
+        let ny = mesh.ny();
+        let copies = mesh.copies();
+        let Mesh {
+            xs,
+            ys,
+            delta,
+            mirror_y,
+        } = mesh;
+        let nx = xs.len();
+        let nodes = nx * ny;
+        let rows = &ys[..ny];
+        let n = w.blocks.len();
+        let mut dc = 0.;
+        let mut current = vec![C::ZERO; n];
+        let mut loss = vec![0.; n];
+        let mut reactive = 0.;
+        let mut cells = Vec::with_capacity((nx - 1) * (ys.len() - 1));
+        let mut circulating = 0.;
+        for (y, sy) in rows.windows(2).enumerate() {
+            if !active() {
+                return Err(Error::Cancelled);
             }
-            cells.push(cell);
+            for (x, sx) in xs.windows(2).enumerate() {
+                let (dx, dy) = (sx[1] - sx[0], sy[1] - sy[0]);
+                let area = dx * dy * copies;
+                let a = element(x, y, ny).map(|i| rhs[i]);
+                let b_sq = linear_sq(a[1] - a[0], a[3] - a[2]) / dy.powi(2)
+                    + linear_sq(a[2] - a[0], a[3] - a[1]) / dx.powi(2);
+                let (foil, nu) = self.material(sx, sy);
+                reactive += omega / MU_0 * b_sq * area * nu;
+                let mut cell = Cell {
+                    foil,
+                    j: [0.; 2],
+                    j_sq: 0.,
+                    eddy_sq: 0.,
+                    b_sq,
+                };
+                if let Some(t) = foil {
+                    let turn = w.blocks[t];
+                    let sigma = turn_conductivity_s_m[t];
+                    let uniform = drive[t] / (turn.width_m * turn.height_m);
+                    let j = a.map(|v| C::new(0., omega * sigma) * (rhs[nodes + t] - v));
+                    let avg = j.iter().sum::<C>() * 0.25;
+                    cell.j = [avg.re, avg.im];
+                    cell.j_sq = mean_square(j);
+                    cell.eddy_sq = mean_square(j.map(|v| v - uniform));
+                    current[t] += avg * area;
+                    loss[t] += cell.j_sq * area / sigma;
+                    circulating += cell.eddy_sq * area / sigma;
+                }
+                cells.push(cell);
+            }
         }
-    }
-    let loss_w_m = loss.iter().sum::<f64>();
-    let mut source = C::ZERO;
-    let mut current_error = 0f64;
-    let max_i = w
-        .blocks
+        let loss_w_m = loss.iter().sum::<f64>();
+        let mut source = C::ZERO;
+        let mut current_error = 0f64;
+        let max_i = drive.iter().map(|i| i.norm()).fold(0., f64::max);
+        for (t, b) in w.blocks.iter().enumerate() {
+            dc += drive[t].norm_sqr() / (turn_conductivity_s_m[t] * b.width_m * b.height_m);
+            source += C::new(0., omega) * drive[t].conj() * rhs[nodes + t];
+            current_error = current_error.max((current[t] - drive[t]).norm());
+        }
+        let balance_error = if max_i == 0. {
+            // Both ports may be undriven. Their exact field and power vanish.
+            source.norm().max(loss_w_m).max(reactive)
+        } else {
+            current_error /= max_i;
+            if dc <= 0. || loss_w_m <= 0. || reactive <= 0. {
+                return Err(Error::Numerical("non-positive AC field power"));
+            }
+            ((source.re - loss_w_m) / loss_w_m)
+                .abs()
+                .max(((source.im - reactive) / reactive).abs())
+                .max(((loss_w_m - dc - circulating) / loss_w_m).abs())
+        };
+        if ![
+            loss_w_m,
+            dc,
+            reactive,
+            current_error,
+            balance_error,
+            source.re,
+            source.im,
+        ]
         .iter()
-        .map(|b| b.ampere_turns.abs())
-        .fold(0., f64::max);
-    for (t, b) in w.blocks.iter().enumerate() {
-        source += C::new(0., omega * b.ampere_turns) * rhs[nodes + t];
-        current_error = current_error.max((current[t] - b.ampere_turns).norm() / max_i);
+        .all(|v| v.is_finite())
+            || current_error > 1e-6
+            || balance_error > 1e-6
+        {
+            return Err(Error::Numerical("AC current or power balance failed"));
+        }
+        rhs.truncate(nodes);
+        if mirror_y {
+            // A_z, J_z and the scalar cell moments are even in y. The midplane
+            // has one shared nodal row and no shared cell row.
+            rhs = rhs
+                .chunks_exact(ny)
+                .flat_map(|col| col.iter().chain(col[..ny - 1].iter().rev()))
+                .copied()
+                .collect();
+            for j in (0..ny - 1).rev() {
+                cells.extend_from_within(j * (nx - 1)..(j + 1) * (nx - 1));
+            }
+        }
+        Ok((
+            Field {
+                delta_m: delta,
+                x_m: xs,
+                y_m: ys,
+                cells,
+                loss_w_m,
+                dc_w_m: dc,
+                turn_loss_w_m: loss,
+                reactive_var_m: reactive,
+                balance_error,
+                current_error,
+            },
+            rhs,
+        ))
     }
-    let balance_error = ((source.re - loss_w_m) / loss_w_m)
-        .abs()
-        .max(((source.im - reactive) / reactive).abs())
-        .max(((loss_w_m - dc - circulating) / loss_w_m).abs());
-    if ![
-        loss_w_m,
-        dc,
-        reactive,
-        current_error,
-        balance_error,
-        source.re,
-        source.im,
-    ]
-    .iter()
-    .all(|v| v.is_finite())
-        || dc <= 0.
-        || loss_w_m <= 0.
-        || current_error > 1e-6
-        || balance_error > 1e-6
-    {
-        return Err(Error::Numerical("AC current or power balance failed"));
-    }
-    Ok(Field {
-        delta_m: delta,
-        x_m: xs,
-        y_m: ys,
-        cells,
-        loss_w_m,
-        dc_w_m: dc,
-        turn_loss_w_m: loss,
-        reactive_var_m: reactive,
-        balance_error,
-        current_error,
-    })
 }
 
 #[cfg(test)]
