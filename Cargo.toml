@@ -9,6 +9,17 @@ rust-version = "1.89"
 publish = false
 
 [workspace.dependencies]
+wl-data = { path = "crates/wl-data" }
+wl-storage = { path = "crates/wl-storage" }
+wl-provenance = { path = "crates/wl-provenance" }
+wl-dataset = { path = "crates/wl-dataset" }
+wl-studio = { path = "crates/wl-studio" }
+arrow-array = "56.2"
+arrow-schema = "56.2"
+arrow-select = "56.2"
+parquet = { version = "56.2", default-features = false, features = ["arrow", "snap"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+tempfile = "3"
 wl-materials = { path = "crates/wl-materials" }
 wl-types = { path = "crates/wl-types" }
 wl-physics = { path = "crates/wl-physics" }

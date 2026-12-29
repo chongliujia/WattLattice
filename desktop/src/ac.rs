@@ -106,7 +106,7 @@ impl Drop for Worker {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Excitation {
+pub(super) enum Excitation {
     Sine,
     Reference,
     Circuit {
@@ -116,7 +116,7 @@ enum Excitation {
     Invalid,
 }
 
-fn excitation(doc: &Project) -> Excitation {
+pub(super) fn excitation(doc: &Project) -> Excitation {
     if !doc.ac.dab {
         return Excitation::Sine;
     }
@@ -192,6 +192,9 @@ pub struct Panel {
     controls: bool,
 }
 impl Panel {
+    pub(super) fn has_result(&self) -> bool {
+        self.result.is_some()
+    }
     pub fn running(&self) -> bool {
         self.worker.is_some()
     }

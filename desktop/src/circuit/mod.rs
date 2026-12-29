@@ -81,6 +81,12 @@ impl Panel {
     pub fn current<'a>(&'a self, project: &Project) -> Option<&'a Output> {
         self.run.current(project)
     }
+    pub(super) fn has_result(&self) -> bool {
+        self.run.result.is_some()
+    }
+    pub(super) fn matches(&self, doc: &Project) -> bool {
+        self.run.matches(doc)
+    }
     pub fn running(&self) -> bool {
         self.run.worker.is_some()
     }

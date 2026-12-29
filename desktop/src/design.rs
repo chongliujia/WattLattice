@@ -212,12 +212,8 @@ impl Design {
     ) -> Result<Results, String> {
         self.solve_window(|bytes| wl_studio::solve_traced(bytes, entering, mesh))
     }
-    fn solve_window(
-        self,
-        solve: impl FnOnce(&[u8]) -> Result<Outcome, String>,
-    ) -> Result<Results, String> {
-        self.check()?;
-        let core = wl_materials::evaluate(&wl_materials::Input {
+    pub fn core_report(self) -> Result<wl_materials::Report, String> {
+        wl_materials::evaluate(&wl_materials::Input {
             schema: "wl.core.v1".into(),
             material: format!("{:?}", self.grade),
             area_mm2: self.area,
@@ -225,7 +221,14 @@ impl Design {
             turns: self.np,
             volts: self.vin,
             frequency_hz: self.khz * 1000.,
-        })?;
+        })
+    }
+    fn solve_window(
+        self,
+        solve: impl FnOnce(&[u8]) -> Result<Outcome, String>,
+    ) -> Result<Results, String> {
+        self.check()?;
+        let core = self.core_report()?;
         let fem = solve(self.window().to_string().as_bytes())?;
         Ok(Results {
             design: self,

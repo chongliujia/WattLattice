@@ -44,6 +44,14 @@ cargo run --locked -p wl-desktop
 
 目标功率不可达或原边峰值超过限制时，按钮变为「保存草稿」。超出 N87 铁损拟合范围会单独提示。向导只筛选少量整数匝数，交流铜损、温升和磁芯工作范围需要分别复核。
 
+### 修改已有工程的工况
+
+在 DAB 工程里选择「工程总览 → 编辑工况」，对照当前值和新值。「电力电子」计入折算到原边的外接电感与电阻，「磁件设计」只使用变压器漏感。手动移相模式下，电路按指定角度运行，磁件仍按目标功率求解。下方会说明交流铜损使用哪组输入。
+
+![将 DAB 工程从 12 kW 改到 10 kW，比较电路与磁件的原边电流](docs/images/targets-zh.png)
+
+在图中的 10 kW 仿真里，变压器漏感为 0.806 µH。串入 5 µH 外接电感后，原边峰值从 521.48 A 降到 95.15 A。两列都按 260 A 限值判断。点击「应用工况」保留原理图、绕组和对比基准。打开标有「需复算」的工作区可刷新结果。一次撤销即可恢复全部输入，保存后才会更新工程文件。
+
 ## 试跑全桥逆变器
 
 选择「电力电子 → 电路模板 → 全桥逆变器」，按 F5，点击「连续」。这个例子用 400 V、20 kHz 全桥驱动串联的 120 µH 电感和 8 Ω 电阻。第一屏从左向右填充，之后网格固定，波形向左滚动。原理图上的门极指令与示波器读数使用同一仿真时刻。
@@ -212,6 +220,21 @@ python3 -B tools/thermal_study.py runs/thermal-study
 
 模型采用线性直角磁芯和有限外部空气域。构建 `wl-engine` 后，运行 `python3 -B tools/check_fringing.py --sensitivity --bundle` 可复核场数据并生成 `WattLattice-fringing.zip`，包含五档气隙的 90 条逐匝记录。[模型假设、网格检查与导出格式](docs/validation.md#28-气隙边缘场与空载涡流损耗)。
 
+## 归档 DAB 工况扫描
+
+在 DAB 工程打开「工况扫描」，求解完成后点击「数据集 → 归档扫描」。默认保存在工程文件旁，例如 `DAB study.wlproj` 对应 `DAB study.wldata`。即使界面只显示筛选结果，归档也会保留全部工况，包括峰值超限和未找到移相解的点。
+
+![12 kW 工程的 270 个工况已用归档输入复算，结果一致](docs/images/dataset-zh.png)
+
+选中历史记录，点击「校验文件」检查归档完整性和表结构，点击「复算核对」用当前求解器逐列比较。两个操作都保留当前工程的编辑状态。数据标记为仿真，仅保存在本机。[数据集指南](docs/datasets.md)介绍了 Parquet 字段、命令行、Python 核对和索引恢复。
+
+```sh
+cargo run --locked -p wl-cli -- dataset create fixtures/dab/v1/operating.json --out runs/example.wldata
+cargo run --locked -p wl-cli -- dataset list runs/example.wldata
+```
+
+这份 100 kW 算例中，143 个工况的原边峰值在限值内，94 个超限，33 个未找到移相解。
+
 ## 生成示波器数据集
 
 需要图形会话和 Python 3.10+。下面的走查在独立目录新建、保存和重开示例工程，模拟点击并导出数据。每次运行请使用新的目录名。
@@ -352,6 +375,8 @@ cargo test --workspace --all-features --locked
 
 [验证记录和来源](docs/validation.md) 说明解析对照、文献样机偏差与未解决的问题。
 
-计算工作区按职责拆分为 `wl-types`（诊断）、`wl-physics`（SI 模型）、`wl-solver`（场与电路求解）、`wl-analysis`（网格对照与判定）、`wl-project`（输入和清单）、`wl-cli`（运行和导出）。另有 wl-materials（材料筛选）、wl-studio（应用计算接口）和 wl-desktop（跨平台界面）。
+计算工作区按职责拆分为 `wl-types`（诊断）、`wl-physics`（SI 模型）、`wl-solver`（场与电路求解）、`wl-analysis`（网格对照与判定）、`wl-project`（输入和清单）、`wl-cli`（运行和导出）。另有 `wl-materials`（材料筛选）、`wl-studio`（应用计算接口）和 `wl-desktop`（跨平台界面）。
+
+[数据层](docs/datasets.md)由 `wl-data`（Arrow 表和 Parquet 文件）、`wl-storage`（本地目录和 SQLite 索引）、`wl-provenance`（运行清单和校验）、`wl-dataset`（归档与复算流程）组成。
 
 后续计划补充端部几何、材料回线校准和独立样机验证。自动迭代目前仅搜索绕组间距。利兹线交流损耗、多变量自动设计、三维求解与多单元 SST 尚未实现。私有数据请留在仓库外或 `private/`。公开代码和数据集的许可与分发范围待确定。

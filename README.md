@@ -44,6 +44,14 @@ The preview uses the same leakage FEM and single phase shift model as **Circuits
 
 A missed target or exceeded peak limit changes the action to **Save draft**. A separate warning marks points outside the N87 loss fit. The turn search checks a few integer choices at fixed power. Check AC copper loss, temperature and magnetic limits separately.
 
+### Change the operating point
+
+Choose **Overview → Edit targets** in a DAB project. Compare the proposed inputs with the current values. **Circuits** includes external inductance and resistance referred to the primary. **Magnetics** uses the transformer leakage alone. In manual phase mode, only the circuit follows the phase angle. The dialog also shows which inputs drive **AC Loss**.
+
+![Editing a DAB project from 12 to 10 kW with separate circuit and transformer current predictions](docs/images/targets-en.png)
+
+In this 10 kW simulation, adding 5 µH to the 0.806 µH leakage changes the predicted primary peak from 521.48 A to 95.15 A. Both columns use the same 260 A limit. **Apply targets** keeps the schematic, winding and comparison baseline. Open a workspace marked **Recalculate** to refresh its results. One undo restores all edited inputs. Save to update the project file.
+
 ## Try a full-bridge inverter
 
 In a new project, choose **Circuits → Templates → Full bridge**. The 400 V, 20 kHz example drives a 120 µH inductor in series with an 8 Ω resistor. Press F5, then click **Live**. Traces fill the first screen from left to right and scroll across a fixed grid. Gate commands on the schematic follow the scope time.
@@ -212,6 +220,21 @@ With the secondary open at **53.07 mT RMS**, a **1 mm** cut in the right leg inc
 
 The model uses a linear square-corner frame and a finite air box. After building `wl-engine`, run `python3 -B tools/check_fringing.py --sensitivity --bundle` to verify the fields and generate `WattLattice-fringing.zip` with 90 turn records across five gap lengths. [Assumptions, mesh checks and export format](docs/validation.md#28-气隙边缘场与空载涡流损耗) (中文).
 
+## Archive a DAB sweep
+
+In a DAB project, open **DAB sweep**, wait for the calculation to finish and choose **Datasets → Archive run**. The default folder sits next to the project. For example, `DAB study.wlproj` uses `DAB study.wldata`. Each run keeps all operating points, including filtered rows, current limit violations and targets without a phase solution.
+
+![A 12 kW DAB sweep with all 270 operating points recomputed from the archive](docs/images/dataset-en.png)
+
+Select a run and choose **Verify files** to check its contents or **Recompute** to compare it with the current solver. Both actions leave the open design unchanged. The data stays local and is marked as simulation. The [dataset guide](docs/datasets.md) covers the Parquet schema, CLI, Python checks and index recovery.
+
+```sh
+cargo run --locked -p wl-cli -- dataset create fixtures/dab/v1/operating.json --out runs/example.wldata
+cargo run --locked -p wl-cli -- dataset list runs/example.wldata
+```
+
+The 100 kW example has 143 points within the primary peak limit, 94 over the limit and 33 without a bracketed phase solution.
+
 ## Generate scope datasets
 
 Use a graphical desktop session and Python 3.10 or later. The walkthrough drives the native UI to create, save and reopen example projects, then exports the results. Use a fresh output directory for each run.
@@ -345,7 +368,9 @@ cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
 cargo test --workspace --all-features --locked
 ```
 
-The workspace separates diagnostics (`wl-types`), SI models (`wl-physics`), field and circuit solvers (`wl-solver`), convergence checks (`wl-analysis`), manifests and inputs (`wl-project`), material screening (`wl-materials`), application services (`wl-studio`), command-line runs (`wl-cli`) and the desktop interface (`wl-desktop`). The [validation notes](docs/validation.md) cover analytical comparisons, published prototypes and open questions.
+The workspace separates diagnostics (`wl-types`), SI models (`wl-physics`), field and circuit solvers (`wl-solver`), convergence checks (`wl-analysis`), manifests and inputs (`wl-project`), material screening (`wl-materials`), application services (`wl-studio`), command-line runs (`wl-cli`) and the desktop interface (`wl-desktop`).
+
+The [dataset layer](docs/datasets.md) combines typed Arrow tables and Parquet files (`wl-data`), the local SQLite catalog (`wl-storage`), run manifests (`wl-provenance`) and the shared archive and replay workflow (`wl-dataset`). The [validation notes](docs/validation.md) cover analytical comparisons, published prototypes and open questions.
 
 Current design search varies winding spacing only. Litz-wire AC loss, multivariable optimization, 3D field solutions and multi-cell SST simulation remain open. Further work includes end geometry, material loop calibration and independent hardware validation.
 

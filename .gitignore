@@ -1,6 +1,7 @@
 /target/
 /runs/
 /private/
+*.wldata/
 .DS_Store
 __pycache__/
 

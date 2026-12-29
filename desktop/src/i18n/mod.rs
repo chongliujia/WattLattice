@@ -49,7 +49,9 @@ impl Language {
     }
 }
 
-const CATALOGS: [&str; 21] = [
+const CATALOGS: [&str; 23] = [
+    include_str!("dataset.tsv"),
+    include_str!("targets.tsv"),
     include_str!("dab_wizard.tsv"),
     include_str!("fringing.tsv"),
     include_str!("fringing_plot.tsv"),

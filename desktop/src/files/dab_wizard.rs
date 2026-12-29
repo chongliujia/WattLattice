@@ -1,16 +1,9 @@
 //! New-project DAB inputs stay local until the file is created. Preview the
 //! same magnetostatic leakage model as Circuits, not the AC loss model.
 use super::dab_plan::{Preset, Preview, Specs};
+use crate::preview::Check;
 use crate::{design::Project, i18n::tr, theme::*};
 use eframe::egui::*;
-use std::{
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver},
-        Arc,
-    },
-    time::{Duration, Instant},
-};
 
 const FIELDS: [(&str, &str); 8] = [
     ("输入电压", "V"),
@@ -82,43 +75,10 @@ impl Draft {
     }
 }
 
-struct Worker {
-    cancel: Arc<AtomicBool>,
-    result: Receiver<Result<Preview, String>>,
-}
-impl Drop for Worker {
-    fn drop(&mut self) {
-        self.cancel.store(true, Ordering::Relaxed);
-    }
-}
-
-enum Stage {
-    Waiting(Instant),
-    Running(Worker),
-    Done(Result<Preview, String>),
-}
-
-impl Stage {
-    fn start(ctx: &Context, specs: Specs) -> Self {
-        let (tx, result) = mpsc::channel();
-        let ctx = ctx.clone();
-        let cancel = Arc::new(AtomicBool::new(false));
-        let flag = cancel.clone();
-        std::thread::spawn(move || {
-            let output = specs.preview(|| !flag.load(Ordering::Relaxed));
-            if tx.send(output).is_ok() {
-                ctx.request_repaint();
-            }
-        });
-        Self::Running(Worker { cancel, result })
-    }
-}
-
 pub(super) struct Wizard {
     drafts: [Draft; 2],
     current: usize,
-    // Replacing this pair drops the old receiver and cancels its FEM job.
-    check: Option<(Specs, Stage)>,
+    check: Check<Specs, Preview>,
 }
 
 impl Default for Wizard {
@@ -126,28 +86,24 @@ impl Default for Wizard {
         Self {
             drafts: [Preset::Standard, Preset::Interleaved].map(Draft::new),
             current: 0,
-            check: None,
+            check: Check::default(),
         }
     }
 }
 impl Wizard {
     pub(super) fn pause(&mut self) {
         if self.busy() {
-            self.check = None;
+            self.check.clear();
         }
     }
 
     pub(super) fn busy(&self) -> bool {
-        matches!(self.check, Some((_, Stage::Waiting(_) | Stage::Running(_))))
+        self.check.busy()
     }
 
     fn checked(&self) -> Option<(Specs, &Preview)> {
-        match &self.check {
-            Some((s, Stage::Done(Ok(result)))) if Ok(*s) == self.drafts[self.current].specs() => {
-                Some((*s, result))
-            }
-            _ => None,
-        }
+        let key = self.drafts[self.current].specs().ok()?;
+        Some((key, self.check.result(key)?.as_ref().ok()?))
     }
 
     pub(super) fn needs_review(&self) -> bool {
@@ -161,34 +117,8 @@ impl Wizard {
     }
 
     fn update(&mut self, ctx: &Context, specs: Specs, editing: bool) {
-        if self.check.as_ref().is_none_or(|(old, _)| *old != specs) {
-            let delay = if editing {
-                Duration::from_millis(160)
-            } else {
-                Duration::ZERO
-            };
-            self.check = Some((specs, Stage::Waiting(Instant::now() + delay)));
-        }
-        let (_, state) = self.check.as_mut().unwrap();
-        match state {
-            Stage::Waiting(t) => {
-                if let Some(delay) = t.checked_duration_since(Instant::now()) {
-                    ctx.request_repaint_after(delay);
-                } else {
-                    *state = Stage::start(ctx, specs);
-                }
-            }
-            Stage::Running(worker) => match worker.result.try_recv() {
-                Ok(result) => *state = Stage::Done(result),
-                Err(mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(Duration::from_millis(50))
-                }
-                Err(mpsc::TryRecvError::Disconnected) => {
-                    *state = Stage::Done(Err("工作点预览意外中断".into()))
-                }
-            },
-            Stage::Done(_) => {}
-        }
+        self.check
+            .update(ctx, specs, editing, || move |active| specs.preview(active));
     }
 
     pub(super) fn show(&mut self, ui: &mut Ui) -> bool {
@@ -260,7 +190,7 @@ impl Wizard {
         if let Ok(s) = specs {
             self.update(ui.ctx(), s, editing);
         } else {
-            self.check = None;
+            self.check.clear();
         }
         let p = ui.painter_at(right);
         p.rect_filled(right, 6, BG);
@@ -275,13 +205,12 @@ impl Wizard {
             INK,
         );
         let draft = &mut self.drafts[self.current];
-        match &self.check {
-            Some((s, Stage::Done(Ok(result)))) => {
-                reset = summary(ui, &p, inner, *s, result, draft);
+        match specs.map(|s| (s, self.check.result(s))) {
+            Ok((s, Some(Ok(result)))) => {
+                reset = summary(ui, &p, inner, s, result, draft);
             }
-            Some((_, Stage::Done(Err(error)))) => message(ui, inner, error),
-            None => {
-                let i = specs.unwrap_err();
+            Ok((_, Some(Err(error)))) => message(ui, inner, error),
+            Err(i) => {
                 let hint = match i {
                     4 | 5 => "请输入正整数匝数",
                     7 => "请输入非负电感值",
@@ -425,15 +354,20 @@ fn summary(ui: &mut Ui, p: &Painter, r: Rect, s: Specs, v: &Preview, draft: &mut
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn unfinished_inputs_and_stale_predictions_cannot_start_a_project() {
         let mut w = Wizard::default();
         let original = w.drafts[0].specs().unwrap();
-        w.check = Some((
-            original,
-            Stage::Done(Ok(original.preview(|| true).unwrap())),
-        ));
+        let ctx = Context::default();
+        let start = Instant::now();
+        w.update(&ctx, original, false);
+        while w.busy() {
+            assert!(start.elapsed() < Duration::from_secs(15));
+            w.update(&ctx, original, false);
+            std::thread::sleep(Duration::from_millis(1));
+        }
         assert_eq!(w.project(13).unwrap().design.kw, 100.);
         for (i, input) in [
             (0, ""),
@@ -452,7 +386,6 @@ mod tests {
         }
         w.drafts[0].values[2] = "80".into();
         assert!(w.project(13).is_err());
-        let ctx = Context::default();
         w.update(&ctx, w.drafts[0].specs().unwrap(), true);
         assert!(w.busy());
         assert!(w.project(13).is_err());

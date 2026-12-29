@@ -1,0 +1,259 @@
+{
+  "schema": "wl.dab-sweep.v1",
+  "circuit": {
+    "schema": "wl.circuit.v1",
+    "graph": {
+      "parts": [
+        {
+          "id": 1,
+          "kind": "Source",
+          "x": 55.0,
+          "y": 170.0,
+          "value": 48.0,
+          "rotation": 0,
+          "gate": "High",
+          "phase_deg": 0.0
+        },
+        {
+          "id": 1001,
+          "kind": "Primary",
+          "x": 200.0,
+          "y": 170.0,
+          "value": 0.0,
+          "rotation": 0,
+          "gate": "High",
+          "phase_deg": 0.0
+        },
+        {
+          "id": 2001,
+          "kind": "Inductor",
+          "x": 330.0,
+          "y": 116.0,
+          "value": 0.0,
+          "rotation": 0,
+          "gate": "High",
+          "phase_deg": 0.0
+        },
+        {
+          "id": 3001,
+          "kind": "Resistor",
+          "x": 440.0,
+          "y": 116.0,
+          "value": 0.0,
+          "rotation": 0,
+          "gate": "High",
+          "phase_deg": 0.0
+        },
+        {
+          "id": 4001,
+          "kind": "Transformer",
+          "x": 565.0,
+          "y": 170.0,
+          "value": 0.0,
+          "rotation": 0,
+          "gate": "High",
+          "phase_deg": 0.0
+        },
+        {
+          "id": 5001,
+          "kind": "Secondary",
+          "x": 727.0,
+          "y": 170.0,
+          "value": 0.0,
+          "rotation": 0,
+          "gate": "High",
+          "phase_deg": 0.0
+        },
+        {
+          "id": 6001,
+          "kind": "Sink",
+          "x": 865.0,
+          "y": 170.0,
+          "value": 0.0,
+          "rotation": 0,
+          "gate": "High",
+          "phase_deg": 0.0
+        }
+      ],
+      "wires": [
+        {
+          "a": {
+            "part": 1,
+            "port": 0
+          },
+          "b": {
+            "part": 1001,
+            "port": 0
+          }
+        },
+        {
+          "a": {
+            "part": 1,
+            "port": 1
+          },
+          "b": {
+            "part": 1001,
+            "port": 1
+          }
+        },
+        {
+          "a": {
+            "part": 1001,
+            "port": 2
+          },
+          "b": {
+            "part": 2001,
+            "port": 0
+          }
+        },
+        {
+          "a": {
+            "part": 2001,
+            "port": 1
+          },
+          "b": {
+            "part": 3001,
+            "port": 0
+          }
+        },
+        {
+          "a": {
+            "part": 3001,
+            "port": 1
+          },
+          "b": {
+            "part": 4001,
+            "port": 0
+          }
+        },
+        {
+          "a": {
+            "part": 1001,
+            "port": 3
+          },
+          "b": {
+            "part": 4001,
+            "port": 1
+          }
+        },
+        {
+          "a": {
+            "part": 4001,
+            "port": 2
+          },
+          "b": {
+            "part": 5001,
+            "port": 0
+          }
+        },
+        {
+          "a": {
+            "part": 4001,
+            "port": 3
+          },
+          "b": {
+            "part": 5001,
+            "port": 1
+          }
+        },
+        {
+          "a": {
+            "part": 5001,
+            "port": 2
+          },
+          "b": {
+            "part": 6001,
+            "port": 0
+          }
+        },
+        {
+          "a": {
+            "part": 5001,
+            "port": 3
+          },
+          "b": {
+            "part": 6001,
+            "port": 1
+          }
+        }
+      ],
+      "manual_phase": false,
+      "phase_deg": 45.0,
+      "duration_us": 1000.0,
+      "pwm": {
+        "enabled": false,
+        "frequency_khz": 50.0,
+        "duty_pct": 50.0,
+        "dead_ns": 0.0,
+        "steps_per_period": 200,
+        "current": 0,
+        "voltage1": 0,
+        "voltage2": 0
+      }
+    },
+    "window": {
+      "dab": {
+        "external_uh": 0,
+        "frequency_hz": 50000.0,
+        "peak_limit_a": 260.0,
+        "resistance_mohm": 0,
+        "target_w": 100000.0,
+        "vin_v": 800.0,
+        "vout_v": 320.0
+      },
+      "height_mm": 100.0,
+      "layers": [
+        {
+          "bottom_mm": 3.0,
+          "gap_before_mm": 2.0,
+          "height_mm": 94.0,
+          "thickness_mm": 6.0,
+          "turns": 20
+        },
+        {
+          "bottom_mm": 3.0,
+          "gap_before_mm": 1.5,
+          "height_mm": 94.0,
+          "thickness_mm": 6.0,
+          "turns": -10
+        }
+      ],
+      "mesh_mm": 0.5,
+      "path_mm": [
+        300.0,
+        0,
+        0
+      ],
+      "schema": "wl.window.v1",
+      "secondary_offsets_mm": [
+        0
+      ],
+      "width_mm": 22.0
+    }
+  },
+  "vin_v": [
+    640.0,
+    720.0,
+    800.0,
+    880.0,
+    960.0
+  ],
+  "vout_v": [
+    288.0,
+    320.0,
+    352.0
+  ],
+  "frequency_khz": [
+    45.0,
+    50.0,
+    55.0
+  ],
+  "demand": [
+    25.0,
+    50.0,
+    75.0,
+    100.0,
+    125.0,
+    150.0
+  ]
+}

@@ -2,6 +2,8 @@
 *.ttf binary
 *.gif binary
 *.png binary
+*.parquet binary
+*.sqlite binary
 # Keep third-party license texts byte-for-byte as distributed.
 desktop/assets/*LICENSE* -text -whitespace
 desktop/assets/OFL.txt -text -whitespace

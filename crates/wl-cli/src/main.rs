@@ -8,7 +8,34 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const HELP: &str = "WattLattice · Offline simulation
   wl-cli validate <case.json>
   wl-cli run <case.json> --out <new-directory>
-  wl-cli verify <run-directory>";
+  wl-cli verify <run-directory>
+  wl-cli dataset create <dab-sweep.json> --out <library.wldata>
+  wl-cli dataset list <library.wldata>
+  wl-cli dataset verify <library.wldata> <run-id>
+  wl-cli dataset inspect <run-directory>
+  wl-cli dataset replay <library.wldata> <run-id>
+  wl-cli dataset reindex <library.wldata>";
+
+fn dataset(args: &[String]) -> Result<()> {
+    use wl_dataset as ds;
+    let result = match args {
+        [cmd, path, flag, root] if cmd == "create" && flag == "--out" => {
+            serde_json::to_value(ds::create(Path::new(root), Path::new(path))?)?
+        }
+        [cmd, root] if cmd == "list" => serde_json::to_value(ds::list(Path::new(root))?)?,
+        [cmd, root, id] if cmd == "verify" => {
+            serde_json::to_value(ds::verify(Path::new(root), id)?)?
+        }
+        [cmd, path] if cmd == "inspect" => serde_json::to_value(ds::inspect(Path::new(path))?)?,
+        [cmd, root, id] if cmd == "replay" => {
+            serde_json::to_value(ds::replay(Path::new(root), id)?)?
+        }
+        [cmd, root] if cmd == "reindex" => serde_json::to_value(ds::reindex(Path::new(root))?)?,
+        _ => return Err(HELP.into()),
+    };
+    println!("{}", serde_json::to_string_pretty(&result)?);
+    Ok(())
+}
 
 fn execute(args: &[String]) -> Result<()> {
     match args {
@@ -20,6 +47,7 @@ fn execute(args: &[String]) -> Result<()> {
             println!("{HELP}");
             Ok(())
         }
+        [cmd, args @ ..] if cmd == "dataset" => dataset(args),
         [cmd, dir] if cmd == "verify" => {
             bundle::verify(Path::new(dir))?;
             println!("Files verified: {dir}");

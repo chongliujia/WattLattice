@@ -1,9 +1,9 @@
 //! Build a DAB project and screen its circuit operating point before saving.
 //! Use the same window FEM and SPS model as the Circuits workspace. AC Loss
 //! is a separate study, including on the interleaved gap example.
-use crate::{circuit::request, design::Project, theme::DEFAULT_FONT};
+use crate::{design::Project, targets::point, theme::DEFAULT_FONT};
 use std::sync::OnceLock;
-use wl_studio::circuit::{sweep, Kind};
+use wl_studio::circuit::Kind;
 
 // Same total as wl_studio::ac::FoilWindow::prepare.
 const FOIL_TURNS: u32 = 128;
@@ -60,20 +60,6 @@ pub(crate) struct Alternative {
     pub ns: u32,
     pub rms_a: f64,
     pub peak_a: f64,
-}
-
-fn point(p: &Project) -> sweep::Input {
-    let d = p.design;
-    sweep::Input {
-        schema: "wl.dab-sweep.v1".into(),
-        circuit: request(p),
-        vin_v: vec![d.vin],
-        vout_v: vec![d.vout],
-        frequency_khz: vec![d.khz],
-        demand: vec![d.kw],
-        charge: None,
-        foil: None,
-    }
 }
 
 impl Specs {
@@ -142,18 +128,9 @@ impl Specs {
     pub fn preview(self, mut active: impl FnMut() -> bool) -> Result<Preview, String> {
         let mut project = self.project(DEFAULT_FONT)?;
         let result = point(&project).solve(|_, _| active())?;
-        let core = wl_materials::evaluate(&wl_materials::Input {
-            schema: "wl.core.v1".into(),
-            material: format!("{:?}", project.design.grade),
-            area_mm2: project.design.area,
-            mass_kg: project.design.mass,
-            turns: self.np,
-            volts: self.vin,
-            frequency_hz: self.khz * 1000.,
-        })?;
         let row = &result.rows[0];
         let mut view = Preview {
-            peak_mt: core.peak_mt,
+            peak_mt: project.design.core_report()?.peak_mt,
             leakage_uh: result.leakage_uh,
             series_uh: result.series_uh,
             p90_kw: row.p90_w * 1e-3,
@@ -207,6 +184,7 @@ impl Specs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::circuit::request;
 
     #[test]
     fn presets_preserve_the_project_operating_point_and_reference() {

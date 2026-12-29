@@ -97,9 +97,16 @@ jobs:
           xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/user-test
           xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/dab-design --dab-wizard
           test -s "runs/dab-design/DAB study.wlproj"
+          test -s "runs/dab-design/DAB study.wldata/catalog.sqlite"
           for lang in en zh; do
             test -s "runs/dab-design/wizard-$lang.png"
             test -s "docs/images/wizard-$lang.png"
+            test -s "runs/dab-design/targets-$lang.png"
+            test -s "runs/dab-design/targets-compact-$lang.png"
+            test -s "docs/images/targets-$lang.png"
+            test -s "runs/dab-design/dataset-$lang.png"
+            test -s "runs/dab-design/dataset-compact-$lang.png"
+            test -s "docs/images/dataset-$lang.png"
           done
           test -s runs/user-test/32-compact.png
           test -s runs/user-test/42-loop.png

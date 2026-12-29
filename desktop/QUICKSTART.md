@@ -16,6 +16,12 @@ The first launch uses English. Click **中文** in the top bar for Simplified Ch
 
 Choose **New project → DAB design**. Select a winding preset and enter the target power, bus voltages and frequency. Review the phase shift and primary peak. Try **Apply turn count** if a suggestion appears. **Create** opens the project overview. Choose **Open schematic** to simulate. **Save draft** lets you keep an unreachable or over-limit point for further editing.
 
+To change an existing DAB project, choose **Overview → Edit targets**. Compare the circuit including the external components with the transformer alone. Select **Apply targets** and open any workspace marked **Recalculate**. Undo restores the previous inputs. Save to keep the change.
+
+## Keep a DAB sweep
+
+Open **DAB sweep** and wait for the results. Choose **Datasets → Archive run** to keep every point in a local `.wldata` folder beside the saved project. Select a run and click **Verify files** or **Recompute**. **Copy folder** copies the path to the saved inputs, Parquet table and manifest. These operations leave the project unchanged.
+
 ## Try a full bridge
 
 1. Open **Examples & templates → Full bridge** on the overview page, or open `examples/bridge-jitter.wlproj` with Ctrl+O or Cmd+O. The examples on macOS are inside `WattLattice.app/Contents/Resources/examples`. Save an editable copy outside the application bundle.
@@ -47,6 +53,10 @@ The [repository](https://github.com/chongliujia/WattLattice) includes build inst
 ## 中文快速入门
 
 在「新建工程 → DAB 设计向导」选择绕组方案，输入功率、电压与频率，查看移相角与原边峰值。出现匝数建议时可点击「采用建议匝数」复算。创建后从总览点击「打开原理图」运行仿真。目标不可达或峰值超限时可保存草稿。
+
+在已有 DAB 工程中选择「工程总览 → 编辑工况」，对比计入外接元件的电路与变压器单独工作时的电流。点击「应用工况」后打开标有「需复算」的工作区。可一步撤销，保存后才写入工程文件。
+
+打开「工况扫描」，待求解完成后点「数据集 → 归档扫描」。结果默认写入工程旁的 `.wldata` 目录。选中记录后可「校验文件」或「复算核对」，「复制目录」会复制该次归档的路径。这些操作均不修改工程。
 
 完整解压后，在 Windows 双击 `wattlattice.exe`，Linux 桌面终端运行 `./wattlattice`，macOS 打开 `WattLattice.app`。首次启动默认英文，点击右上角 **中文** 切换，程序会记住语言。
 

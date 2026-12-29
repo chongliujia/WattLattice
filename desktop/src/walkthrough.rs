@@ -1,6 +1,6 @@
 //! Optional real-window acceptance test. Only raw egui events edit the document.
 //! Run with --features walkthrough -- --walkthrough NEW_DIRECTORY.
-//! Append --dab-wizard to exercise project creation and the operating point preview.
+//! Append --dab-wizard to create a DAB project, reopen it and edit its targets.
 use super::*;
 use std::{collections::VecDeque, fs, time::Instant};
 
@@ -405,6 +405,73 @@ fn wizard_scenario() -> VecDeque<Step> {
         Click("DAB study.wlproj"),
         Click("打开"),
         Capture("wizard-reopened-zh"),
+        // Keep a solved 12 kW point in memory while editing the reopened project.
+        Click("打开原理图"),
+        Command(Key::Num1),
+        Click("编辑工况"),
+        Click("12"),
+        Command(Key::A),
+        Type("10"),
+        Capture("targets-zh"),
+        Step::Compact,
+        Capture("targets-compact-zh"),
+        Click("取消"),
+        Capture("targets-cancelled-zh"),
+        Step::Wide,
+        Click("EN"),
+        Click("Edit targets"),
+        Click("12"),
+        Command(Key::A),
+        Type("0"),
+        Capture("targets-invalid-en"),
+        Command(Key::A),
+        Type("1000"),
+        Capture("targets-unreachable-en"),
+        Click("Reset"),
+        Capture("targets-reset-en"),
+        Click("12"),
+        Command(Key::A),
+        Type("10"),
+        Capture("targets-en"),
+        Step::Compact,
+        Capture("targets-compact-en"),
+        Click("Apply targets"),
+        Capture("targets-applied-en"),
+        Command(Key::Z),
+        Capture("targets-undo-en"),
+        Command(Key::Y),
+        Capture("targets-redo-en"),
+        Step::Wide,
+        Click("Open schematic"),
+        Capture("targets-circuit-en"),
+        Command(Key::Num1),
+        Command(Key::Z),
+        Capture("targets-restored-en"),
+        Click("DAB sweep"),
+        Capture("dataset-sweep-en"),
+        Click("Datasets"),
+        Capture("dataset-empty-en"),
+        Click("Archive run"),
+        Capture("dataset-saved-en"),
+        Click("Verify files"),
+        Capture("dataset-verified-en"),
+        Click("Recompute"),
+        Capture("dataset-en"),
+        Step::Compact,
+        Capture("dataset-compact-en"),
+        Click("Close"),
+        Click("中文"),
+        Click("数据集"),
+        Click("校验文件"),
+        Capture("dataset-verified-zh"),
+        Click("复算核对"),
+        Capture("dataset-compact-zh"),
+        Step::Wide,
+        Capture("dataset-zh"),
+        Click("关闭"),
+        Command(Key::Num1),
+        Click("EN"),
+        Capture("dataset-closed-en"),
     ]
     .into()
 }
@@ -711,7 +778,7 @@ struct Walkthrough {
     steps: VecDeque<Step>,
     events: VecDeque<Vec<Event>>,
     pending: Option<&'static str>,
-    start: Instant,
+    last_step: Instant,
     wait: usize,
     movie_frame: Option<usize>,
     ticks: usize,
@@ -848,6 +915,61 @@ impl Walkthrough {
         }
     }
 
+    fn verify_targets(&self, ctx: &Context, name: &str) {
+        let s = &self.studio;
+        assert_eq!(i18n::english(), name.ends_with("-en"));
+        let path = self.folder.join("DAB study.wlproj");
+        assert_eq!(s.path.as_ref(), Some(&path));
+        let mut expected = Project::read(&path).unwrap().0;
+        assert_eq!(expected, s.saved);
+        assert_eq!((expected.design.kw, expected.reference.kw), (12., 12.));
+        let applied = matches!(
+            name,
+            "targets-applied-en" | "targets-redo-en" | "targets-circuit-en"
+        );
+        assert_eq!(s.dirty(), applied);
+        if applied {
+            expected.design.kw = 10.;
+        }
+        if name == "targets-circuit-en" {
+            expected.overview = false;
+            expected.circuit_mode = true;
+        }
+        // A preview, reset or cancel must never alter the project. Apply changes
+        // only the edited target, preserving the baseline and loaded gap setup.
+        assert_eq!(s.doc, expected);
+        match name {
+            "targets-invalid-en" => assert_eq!(s.targets.as_ref().unwrap().ready(), None),
+            "targets-unreachable-en" => {
+                assert_eq!(s.targets.as_ref().unwrap().ready(), Some(1000.));
+                label_position(ctx, &i18n::tr("应用草稿"), true);
+            }
+            "targets-reset-en" => assert_eq!(s.targets.as_ref().unwrap().ready(), Some(12.)),
+            "targets-en" | "targets-zh" | "targets-compact-en" | "targets-compact-zh" => {
+                assert_eq!(s.targets.as_ref().unwrap().ready(), Some(10.));
+                label_position(ctx, &i18n::tr("应用工况"), true);
+                label_position(ctx, &i18n::tr("取消"), true);
+            }
+            _ => assert!(s.targets.is_none()),
+        }
+        // Undo can reuse the 12 kW result until the first run at 10 kW.
+        // Once that run finishes, undo must invalidate it in turn.
+        if matches!(
+            name,
+            "targets-applied-en" | "targets-redo-en" | "targets-restored-en"
+        ) {
+            assert!(s.circuit_export(CircuitOutput).is_err());
+            label_position(ctx, &i18n::tr("需复算"), true);
+        } else {
+            if matches!(name, "targets-undo-en" | "targets-cancelled-zh") {
+                label_position(ctx, &i18n::tr("结果已同步"), true);
+            }
+            let point = s.circuit.current(&s.doc).expect("current DAB simulation");
+            assert_eq!(point.status, "PASS");
+            assert!((point.pout_w.unwrap() - expected.design.kw * 1e3).abs() < 1e-6);
+        }
+    }
+
     fn verify(&self, ctx: &Context, name: &str) {
         audit_english(ctx, name);
         let s = &self.studio;
@@ -860,7 +982,50 @@ impl Walkthrough {
             .unwrap()
         };
         match name {
+            name if name.starts_with("dataset-") => {
+                assert_eq!(i18n::english(), name.ends_with("-en"));
+                assert!(!s.dirty());
+                let root = self.folder.join("DAB study.wldata");
+                assert_eq!(s.doc.design.kw, 12.);
+                if name == "dataset-sweep-en" {
+                    assert!(s.doc.operating_view && !root.exists());
+                    label_position(ctx, "Datasets", true);
+                } else if name == "dataset-empty-en" {
+                    assert!(s.operating.archive_open() && !root.exists());
+                    label_position(ctx, "Archive run", true);
+                } else {
+                    let runs = wl_dataset::list(&root).unwrap();
+                    assert_eq!(runs.len(), 1);
+                    let r = &runs[0];
+                    assert_eq!(
+                        r.rows,
+                        s.operating_export(OperatingCsv)
+                            .unwrap()
+                            .iter()
+                            .filter(|&&c| c == b'\n')
+                            .count()
+                            - 1
+                    );
+                    assert_eq!(r.rows, r.passed + r.peak_limit + r.unreachable);
+                    if name == "dataset-closed-en" {
+                        assert!(s.doc.overview && !s.operating.archive_open());
+                        assert_eq!(&wl_dataset::replay(&root, &r.id).unwrap(), r);
+                    } else {
+                        let expected = if name == "dataset-saved-en" {
+                            "归档完成"
+                        } else if name.starts_with("dataset-verified-") {
+                            "校验通过"
+                        } else {
+                            "复算一致"
+                        };
+                        assert_eq!(s.operating.archive_status(), Some(expected));
+                        label_position(ctx, &i18n::tr("校验文件"), true);
+                        label_position(ctx, &i18n::tr("复算核对"), true);
+                    }
+                }
+            }
             name if name.starts_with("wizard-") => self.verify_wizard(ctx, name),
+            name if name.starts_with("targets-") => self.verify_targets(ctx, name),
             name if name.starts_with("loaded-overview-") => {
                 assert!(s.workspace() == Overview && !s.dirty())
             }
@@ -1726,9 +1891,13 @@ impl eframe::App for Walkthrough {
         }
     }
     fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
+        // A full debug walkthrough can spend minutes rendering and encoding
+        // screenshots on high-DPI displays. Bound each step independently.
         assert!(
-            self.start.elapsed().as_secs() < 300,
-            "walkthrough timed out"
+            self.last_step.elapsed().as_secs() < 90,
+            "walkthrough stalled with {} steps remaining, pending screenshot {:?}",
+            self.steps.len(),
+            self.pending,
         );
         self.studio.update(ctx, frame);
         ctx.request_repaint();
@@ -1749,6 +1918,7 @@ impl eframe::App for Walkthrough {
                     image::ColorType::Rgba8,
                 )
                 .unwrap();
+                self.last_step = Instant::now();
                 if let Some(i) = &mut self.movie_frame {
                     if name == "45-live" && *i < 120 {
                         let dest = self.folder.join(format!("frame-{i:03}.png"));
@@ -1792,10 +1962,16 @@ impl eframe::App for Walkthrough {
                 .browser
                 .as_ref()
                 .is_some_and(Browser::wizard_busy)
+            || self
+                .studio
+                .targets
+                .as_ref()
+                .is_some_and(targets::Editor::busy)
             || self.studio.worker.is_some()
             || self.studio.circuit.running()
             || self.studio.ac.running()
             || self.studio.operating.running()
+            || self.studio.operating.archive_busy()
         {
             return;
         }
@@ -1804,6 +1980,7 @@ impl eframe::App for Walkthrough {
             return;
         }
         self.wait = 3;
+        self.last_step = Instant::now();
         match self.steps.pop_front() {
             Some(Step::Click(name)) => {
                 let pos = label_position(ctx, name, false);
@@ -1908,7 +2085,7 @@ pub fn run(folder: PathBuf, matched: Option<PathBuf>) -> eframe::Result {
                 steps,
                 events: VecDeque::new(),
                 pending: None,
-                start: Instant::now(),
+                last_step: Instant::now(),
                 wait: 4,
                 ticks: 0,
                 movie_frame: std::env::var_os("WL_CAPTURE_SCOPE").map(|_| 0),
@@ -1933,6 +2110,7 @@ pub fn audit_english(ctx: &Context, screen: &str) {
                         let text = t.galley.text();
                         if !["中文", "切换到简体中文"].contains(&text)
                             && !text.contains(".wlproj")
+                            && !text.contains(".wldata")
                             && text.chars().any(|c| ('一'..='鿿').contains(&c))
                         {
                             missing.insert(text.to_owned());

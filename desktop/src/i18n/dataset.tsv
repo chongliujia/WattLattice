@@ -1,0 +1,33 @@
+数据集	Datasets
+将整组工况存为 Parquet，查看并校验本地归档。	Save every point to Parquet, browse local runs and check the files.
+归档扫描	Archive run
+归档完成	Archived
+归档任务中断	Archive worker stopped.
+校验通过	Verified
+数据集操作失败	Dataset error
+正在读取归档	Loading runs…
+DAB 扫描数据集	DAB sweep datasets
+仿真数据	Simulation data
+请先扫描当前工况，再归档结果。	Run a sweep with the current inputs before archiving.
+输入数据集目录的绝对路径	Enter an absolute path to the dataset folder
+正在写入数据集	Writing dataset…
+保存算例、Parquet 表与校验清单，包含超限及未找到解的工况。	Save inputs, a Parquet table and a manifest for all points, including over-limit and unsolved cases.
+归档时间 (UTC)	Archived (UTC)
+扫描编号	Run ID
+请检查归档目录	Check the dataset folder.
+未显示归档记录。刷新目录或归档本次扫描。	No runs shown. Refresh the folder or archive this sweep.
+选择一条记录以查看目录并校验文件。	Select a run to inspect its files.
+复制目录	Copy folder
+已复制目录	Path copied
+校验文件	Verify files
+检查文件完整性与数据结构。物理精度需另行验证。	Check file integrity and structure. Validate the physics separately.
+正在校验文件	Verifying files…
+校验范围为文件完整性与数据结构。	Checks cover file integrity and data structure.
+工程目录下	Beside project
+可填写相对工程文件的目录或绝对路径	Use a path relative to the project folder or an absolute path
+峰值合格	Within limit
+复算核对	Recompute
+正在复算	Recomputing…
+复算一致	Results match
+用归档输入重新求解并逐列比较。当前工程保持不变。	Solve the saved inputs and compare all columns without changing this project.
+已用当前求解器核对全部归档工况。	All points checked with the current solver.

@@ -520,12 +520,29 @@ impl Studio {
             (Open, "打开工程", if i18n::english() { 134. } else { 110. }),
             (New, "新建工程", if i18n::english() { 130. } else { 108. }),
             (SaveAs, "另存为", 96.),
+            (
+                EditTargets,
+                "编辑工况",
+                if i18n::english() { 126. } else { 110. },
+            ),
         ];
         let mut right = r.right();
         for (a, name, width) in buttons {
+            if a == EditTargets && !self.doc.circuit.is_dab() {
+                continue;
+            }
             let rect = Rect::from_center_size(pos2(right - width * 0.5, y), vec2(width, 33.));
             let re = hit(ui, rect, a);
-            let color = if a == New { WHITE } else { INK };
+            let color = match a {
+                New => WHITE,
+                EditTargets => TEAL,
+                _ => INK,
+            };
+            if a == EditTargets {
+                re.clone().on_hover_text(i18n::tr(
+                    "调整本工程的电压、功率和频率，预览电路与磁件工作点。",
+                ));
+            }
             p.rect_filled(
                 rect,
                 5,
@@ -608,6 +625,40 @@ impl Studio {
 
         action
     }
+    // Report whether a workspace's numerical result matches this document.
+    // Freshness is independent of solver limits and the preview in Edit targets.
+    fn result_status(&self, a: Action) -> Option<(&'static str, Color32)> {
+        let (running, has_result, matches) = match a {
+            Circuit => (
+                self.circuit.running(),
+                self.circuit.has_result(),
+                self.circuit.matches(&self.doc),
+            ),
+            Magnetics => (
+                self.worker.is_some(),
+                self.result.is_some(),
+                if self.worker.is_some() {
+                    self.report.matches(self)
+                } else {
+                    self.current().is_some() && self.reference().is_some()
+                },
+            ),
+            AcLoss => (
+                self.ac.running(),
+                self.ac.has_result(),
+                self.ac.matches(&self.doc),
+            ),
+            _ => return None,
+        };
+        match (running, has_result, matches) {
+            (true, _, true) => Some(("求解中", BLUE)),
+            (true, _, false) => Some(("旧工况求解中", WARN)),
+            (_, true, true) => Some(("结果已同步", TEAL)),
+            (_, true, false) => Some(("需复算", WARN)),
+            _ => None,
+        }
+    }
+
     fn workspace_preview(&mut self, ui: &Ui, card: Rect, a: Action, compact: bool) -> bool {
         let d = self.doc.design;
         let g = &self.doc.circuit;
@@ -651,14 +702,29 @@ impl Studio {
         } else {
             self.doc.magnetic_relation()
         };
-        label(
-            &p,
-            arrow - vec2(20., 0.),
-            Align2::RIGHT_CENTER,
-            info,
-            13.5,
-            MUTED,
-        );
+        let status = self.result_status(a);
+        let offset = if status.is_some() { 9. } else { 0. };
+        let text = i18n::tr(info);
+        let galley = p.layout_no_wrap(text, FontId::proportional(type_size(&p, 13.5)), MUTED);
+        if galley.size().x < card.width() - 190. {
+            p.galley(
+                arrow - vec2(20. + galley.size().x, offset + galley.size().y * 0.5),
+                galley,
+                MUTED,
+            );
+        } else {
+            re.clone().on_hover_text(i18n::tr(info));
+        }
+        if let Some((text, color)) = status {
+            label(
+                &p,
+                arrow + vec2(-20., offset),
+                Align2::RIGHT_CENTER,
+                text,
+                13.,
+                color,
+            );
+        }
         let (left, right) = if a == Circuit {
             for x in (10..view.width() as usize).step_by(16) {
                 for y in (8..view.height() as usize).step_by(16) {
@@ -778,14 +844,26 @@ impl Studio {
             }
             self.icons
                 .draw(&p, t.center() - vec2(38., 0.), a.info().0, 18., TEAL);
+            let status = self.result_status(a);
+            let offset = if status.is_some() { 9. } else { 0. };
             label(
                 &p,
-                t.center() + vec2(11., 0.),
+                t.center() + vec2(11., -offset),
                 Align2::CENTER_CENTER,
                 title,
                 14.5,
                 INK,
             );
+            if let Some((text, color)) = status {
+                label(
+                    &p,
+                    t.center() + vec2(11., offset),
+                    Align2::CENTER_CENTER,
+                    text,
+                    13.,
+                    color,
+                );
+            }
             if re.clicked() {
                 action = Some(a);
             }

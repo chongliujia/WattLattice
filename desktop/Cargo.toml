@@ -18,7 +18,12 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 serde.workspace = true
 serde_json.workspace = true
 wl-materials.workspace = true
-wl-studio = { path = "../crates/wl-studio" }
+wl-studio.workspace = true
+wl-dataset.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

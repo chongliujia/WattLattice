@@ -11,8 +11,10 @@ mod model;
 mod operating;
 mod overview;
 mod plots;
+mod preview;
 mod solver;
 mod sweep;
+mod targets;
 mod theme;
 #[cfg(feature = "walkthrough")]
 mod walkthrough;
@@ -89,6 +91,7 @@ struct Studio {
     redo: Vec<Edit>,
     before_drag: Option<Edit>,
     browser: Option<Browser>,
+    targets: Option<targets::Editor>,
     pending: Option<Action>,
     permit_close: bool,
     help: bool,
@@ -141,6 +144,7 @@ impl Studio {
             redo: vec![],
             before_drag: None,
             browser: None,
+            targets: None,
             pending: None,
             permit_close: false,
             help: false,
@@ -347,6 +351,7 @@ impl Studio {
     }
     fn install(&mut self, p: Project, ctx: &Context) {
         self.cancel_job();
+        self.targets = None;
         self.home.return_to = None;
         self.home.example_name = None;
         self.home.clear_note();
@@ -408,6 +413,11 @@ impl Studio {
         self.navigate(action, ctx);
         match action {
             Overview | Magnetics => {}
+            EditTargets => {
+                if self.doc.overview && self.doc.circuit.is_dab() {
+                    self.targets = Some(targets::Editor::new(&self.doc));
+                }
+            }
             GapExample => {
                 match Project::parse(include_bytes!("../../fixtures/ac/loaded-gap.wlproj")) {
                     Ok((mut project, _)) => {
@@ -601,6 +611,7 @@ impl Studio {
     }
     fn restore_edit(&mut self, edit: Edit) {
         self.before_drag = None;
+        self.home.clear_note();
         self.doc.design = edit.design;
         self.doc.ac = edit.ac;
         self.doc.thermal = edit.thermal;
@@ -775,22 +786,31 @@ impl Studio {
             }
             return;
         }
+        if self.targets.is_some() {
+            self.targets_dialog(ctx);
+            return;
+        }
         if self.help {
             let m=Modal::new(Id::new("help")).show(ctx,|ui|{
                 ui.set_width(464.);
                 ui.heading(crate::i18n::tr("WattLattice Studio    ·    桌面工作台"));
-                ui.label(crate::i18n::tr("点击「新建工程」填写名称，选择目录和初始电路。点击「创建工程」后自动保存为 .wlproj 文件。"));
-                ui.label(crate::i18n::tr("新建时选择「DAB 设计向导」，可输入电压、功率和频率，预览移相角与电流，再决定是否采用建议匝数。"));
-                ui.label(crate::i18n::tr("顶部常驻导航可以切换工作区。Ctrl 或 Cmd 配合 1、2、3 切到工程总览、电力电子、磁件设计。切换页面会保留编辑内容。"));
-                ui.label(crate::i18n::tr("在「电力电子」选择 DAB、Buck、Boost、全桥逆变、LLC、RLC 或空白原理图。拖入元件，点击两个端口接线，用接线点分支。按 R 旋转、Delete 删除、F5 仿真。工程变压器与磁件设计共用绕组。"));
-                ui.label(crate::i18n::tr("DAB 电路可点「工况扫描」。输入多组电压、频率和功率或移相角，按 F5。选择格点后可应用到电路，或导出完整 CSV。"));
-                ui.label(crate::i18n::tr("拖动旋转装配，滚轮缩放，双击磁芯或绕组查看截面。剖切可叠加二维磁芯场。绕组按层建模，匝线为分区标示。"));
-                ui.label(crate::i18n::tr("在「磁件设计 → 绕组设计器」调整层序，拖动截面第二层及后续层可改变公共间距。单击属性值输入数值，或左右拖动微调。"));
-                ui.label(crate::i18n::tr("按 F5 可查看求解各阶段用时及残差曲线。点击右上角的求解编号可再次查看。分析 → 设为基准可记录方案 A，修改参数后再次求解，进入方案对比查看差值。"));
-                ui.label(crate::i18n::tr("在「仿真 → 求解任务」查看本工程最近的磁件求解记录。过程回放可逐步检查网格与磁场，点击收敛曲线可定位迭代步。空格播放或暂停，方向键单步，Esc 返回。"));
-                ui.label(crate::i18n::tr("「交流铜损」用逐匝铜箔模型计算正弦或 DAB 谐波下的损耗。按 F5 复算。目标功率模式计入电路外接阻抗，手动移相时使用参考工况。「频变阻抗耦合」重算 DAB 工作点。「电热迭代」估算绕组和磁芯的稳态平均温度，热阻默认值仅作示例。「二维温度场」按四边换热估算铜箔热点。勾选「逐匝电热反馈」可按各匝均温重算交流场，替代双节点热网络。开启「瞬态热仿真」可查看负载阶跃下的温升并回放温度场。"));
-                ui.label(crate::i18n::tr("窗口漏感模型采用矩形边界和均匀电流层。磁芯截面按 N87 无磁滞曲线独立求解，未反馈至 DAB。环形仅显示磁芯。N97 仅供查表。"));
-                ui.label(crate::i18n::tr("Ctrl / Cmd 配合 N、O、S、Shift+S、Z、K 可新建、打开、保存、另存为、撤销与搜索。"));
+                ScrollArea::vertical()
+                    .max_height((ctx.screen_rect().height() - 130.).max(100.))
+                    .show(ui, |ui| {
+                        ui.label(crate::i18n::tr("点击「新建工程」填写名称，选择目录和初始电路。点击「创建工程」后自动保存为 .wlproj 文件。"));
+                        ui.label(crate::i18n::tr("新建时选择「DAB 设计向导」，可输入电压、功率和频率，预览移相角与电流，再决定是否采用建议匝数。"));
+                        ui.label(crate::i18n::tr("在工程总览选择「编辑工况」，可对照电路和磁件的 DAB 预览。应用后，打开相应工作区即可复算。"));
+                        ui.label(crate::i18n::tr("顶部常驻导航可以切换工作区。Ctrl 或 Cmd 配合 1、2、3 切到工程总览、电力电子、磁件设计。切换页面会保留编辑内容。"));
+                        ui.label(crate::i18n::tr("在「电力电子」选择 DAB、Buck、Boost、全桥逆变、LLC、RLC 或空白原理图。拖入元件，点击两个端口接线，用接线点分支。按 R 旋转、Delete 删除、F5 仿真。工程变压器与磁件设计共用绕组。"));
+                        ui.label(crate::i18n::tr("DAB 电路可点「工况扫描」。输入多组电压、频率和功率或移相角，按 F5。选择格点后可应用到电路，或导出完整 CSV。"));
+                        ui.label(crate::i18n::tr("拖动旋转装配，滚轮缩放，双击磁芯或绕组查看截面。剖切可叠加二维磁芯场。绕组按层建模，匝线为分区标示。"));
+                        ui.label(crate::i18n::tr("在「磁件设计 → 绕组设计器」调整层序，拖动截面第二层及后续层可改变公共间距。单击属性值输入数值，或左右拖动微调。"));
+                        ui.label(crate::i18n::tr("按 F5 可查看求解各阶段用时及残差曲线。点击右上角的求解编号可再次查看。分析 → 设为基准可记录方案 A，修改参数后再次求解，进入方案对比查看差值。"));
+                        ui.label(crate::i18n::tr("在「仿真 → 求解任务」查看本工程最近的磁件求解记录。过程回放可逐步检查网格与磁场，点击收敛曲线可定位迭代步。空格播放或暂停，方向键单步，Esc 返回。"));
+                        ui.label(crate::i18n::tr("「交流铜损」用逐匝铜箔模型计算正弦或 DAB 谐波下的损耗。按 F5 复算。目标功率模式计入电路外接阻抗，手动移相时使用参考工况。「频变阻抗耦合」重算 DAB 工作点。「电热迭代」估算绕组和磁芯的稳态平均温度，热阻默认值仅作示例。「二维温度场」按四边换热估算铜箔热点。勾选「逐匝电热反馈」可按各匝均温重算交流场，替代双节点热网络。开启「瞬态热仿真」可查看负载阶跃下的温升并回放温度场。"));
+                        ui.label(crate::i18n::tr("窗口漏感模型采用矩形边界和均匀电流层。磁芯截面按 N87 无磁滞曲线独立求解，未反馈至 DAB。环形仅显示磁芯。N97 仅供查表。"));
+                        ui.label(crate::i18n::tr("Ctrl / Cmd 配合 N、O、S、Shift+S、Z、K 可新建、打开、保存、另存为、撤销与搜索。"));
+                    });
                 if ui.button(crate::i18n::tr("关闭")).clicked(){ui.close();}
             });
             if m.should_close() {
@@ -815,6 +835,7 @@ impl Studio {
                     .iter()
                     .chain(files::RIBBONS.iter().flat_map(|r| r.1))
                     .chain([Overview, Magnetics, Undo, Redo].iter())
+                    .chain((self.doc.overview && self.doc.circuit.is_dab()).then_some(&EditTargets))
                 {
                     let (icon, name) = act.info();
                     if !options.contains(&act)
@@ -1189,9 +1210,13 @@ impl eframe::App for Studio {
     }
 
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        if ctx.input(|i| i.viewport().close_requested()) && !self.permit_close && self.dirty() {
-            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            self.pending = Some(Close);
+        if ctx.input(|i| i.viewport().close_requested()) && !self.permit_close {
+            if self.operating.archive_busy() {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            } else if self.dirty() {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                self.pending = Some(Close);
+            }
         }
         self.poll();
         self.poll_ac();
@@ -1199,7 +1224,13 @@ impl eframe::App for Studio {
         self.operating.poll();
         self.scan.poll();
         typography(ctx, self.doc.font);
-        if self.browser.is_none() && self.pending.is_none() && self.search.is_none() && !self.help {
+        if self.browser.is_none()
+            && self.targets.is_none()
+            && !self.operating.archive_open()
+            && self.pending.is_none()
+            && self.search.is_none()
+            && !self.help
+        {
             for (modifiers, key, action) in [
                 (Modifiers::NONE, Key::F5, Run),
                 (Modifiers::COMMAND, Key::Num1, Overview),

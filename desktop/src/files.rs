@@ -13,6 +13,7 @@ use std::{
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Action {
     Overview,
+    EditTargets,
     Magnetics,
     Recent(usize),
     New,
@@ -126,6 +127,7 @@ impl Action {
     pub fn info(self) -> (&'static str, &'static str) {
         match self {
             Overview => ("panels-top-left", "工程总览"),
+            EditTargets => ("sliders-horizontal", "编辑工况"),
             Magnetics => ("magnet", "磁件设计"),
             Recent(_) => ("folder-open", "最近工程"),
             New => ("file-plus-2", "新建"),

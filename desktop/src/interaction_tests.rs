@@ -1262,3 +1262,96 @@ fn ac_target_uses_the_dab_series_branch_and_rejects_disconnected_drawings() {
     s.doc.ac.coupled = false;
     assert_eq!(input(&s), (0., 0.));
 }
+
+#[test]
+fn operating_point_edits_invalidate_only_affected_studies_and_undo_together() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    let mut doc = Project::default();
+    doc.circuit.manual_phase = true;
+    doc.design.limit = 10000.;
+    doc.ac.resolution = 2;
+    doc.ac.max_order = 1;
+    s.install(doc, &ctx);
+    s.perform(Circuit, &ctx);
+    circuit_solved(&mut s);
+    s.perform(Magnetics, &ctx);
+    solved(&mut s);
+    s.perform(AcLoss, &ctx);
+    wait_for_ac(&mut s);
+    s.perform(Overview, &ctx);
+    let previous = s.doc.clone();
+    let copper = s.ac_export(AcCsv).unwrap();
+    let original = s.circuit_export(CircuitCsv).unwrap();
+    assert!(!s.dirty());
+
+    let size = vec2(1440., 910.);
+    let edit = |s: &mut Studio, from: &str, to: &str| {
+        click_text(&ctx, s, from);
+        render(
+            &ctx,
+            s,
+            size,
+            vec![
+                Event::Key {
+                    key: Key::A,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: Modifiers::COMMAND,
+                },
+                Event::Text(to.into()),
+            ],
+        );
+        assert!(s.targets.as_ref().unwrap().ready().is_none());
+    };
+    let apply = |s: &mut Studio, expected_kw| {
+        let start = Instant::now();
+        while s.targets.as_ref().unwrap().busy() {
+            assert!(start.elapsed() < Duration::from_secs(15));
+            std::thread::sleep(Duration::from_millis(8));
+            render(&ctx, s, size, vec![]);
+        }
+        assert_eq!(s.targets.as_ref().unwrap().ready(), Some(expected_kw));
+        click_label(&ctx, s, "应用工况");
+        assert!(s.targets.is_none() && s.dirty());
+        assert_eq!(s.undo.len(), 1);
+    };
+    // Only the schematic follows a signed phase in this mode.
+    click_label(&ctx, &mut s, "编辑工况");
+    edit(&mut s, "30", "-12");
+    apply(&mut s, 100.);
+    assert_eq!(s.doc.circuit.phase_deg, -12.);
+    assert!(s.circuit_export(CircuitCsv).is_err());
+    assert!(s.current().is_some());
+    assert_eq!(s.ac_export(AcCsv).unwrap(), copper);
+    s.perform(Undo, &ctx);
+    assert_eq!(s.doc, previous);
+    assert_eq!(s.circuit_export(CircuitCsv).unwrap(), original);
+
+    // Change three fields before the preview debounce expires.
+    click_label(&ctx, &mut s, "编辑工况");
+    edit(&mut s, "100", "95");
+    edit(&mut s, "50", "45");
+    edit(&mut s, "30", "0");
+    apply(&mut s, 95.);
+    assert_eq!(s.doc.design.khz, 45.);
+    assert_eq!(s.doc.circuit.phase_deg, 0.);
+    assert_eq!(s.doc.reference, previous.reference);
+    assert!(s.current().is_none() && s.reference().is_some());
+    assert!(s.circuit_export(CircuitCsv).is_err());
+    assert!(s.ac_export(AcResults).is_err());
+    assert!(s.ac_export(AcCsv).is_err());
+    s.perform(Undo, &ctx);
+    assert_eq!(s.doc, previous);
+    assert!(!s.dirty());
+    assert!(s.current().is_some());
+    assert_eq!(s.circuit_export(CircuitCsv).unwrap(), original);
+    assert_eq!(s.ac_export(AcCsv).unwrap(), copper);
+    s.install(
+        Project::with_circuit(wl_studio::circuit::Graph::buck(), 13),
+        &ctx,
+    );
+    s.perform(EditTargets, &ctx);
+    assert!(s.targets.is_none());
+}

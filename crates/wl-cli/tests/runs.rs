@@ -126,3 +126,35 @@ fn transformer_feeds_dab_and_no_waveform_is_invented() {
     assert_eq!(traces.lines().count(), 1 + 6 * 257);
     assert!(!traces.lines().any(|line| line.starts_with("6,")));
 }
+
+#[test]
+fn dataset_commands_archive_replay_and_rebuild_a_sweep() {
+    let tmp = Temp::new("dataset");
+    let root = tmp.0.join("DAB study.wldata");
+    let folder = root.to_str().unwrap();
+    let dataset = |args: &[&str]| -> serde_json::Value {
+        let result = Command::new(env!("CARGO_BIN_EXE_wl-cli"))
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+            .arg("dataset")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{args:?} {result:?}");
+        serde_json::from_slice(&result.stdout).unwrap()
+    };
+    assert_eq!(dataset(&["list", folder]), serde_json::json!([]));
+    assert!(!root.exists());
+    let run = dataset(&["create", "fixtures/dab/v1/operating.json", "--out", folder]);
+    assert_eq!(run["rows"], 270);
+    assert_eq!(run["passed"], 143);
+    assert_eq!(run["peak_limit"], 94);
+    assert_eq!(run["unreachable"], 33);
+    let id = run["id"].as_str().unwrap();
+    let directory = root.join("runs").join(id);
+    assert_eq!(dataset(&["list", folder]), serde_json::json!([run]));
+    assert_eq!(dataset(&["verify", folder, id]), run);
+    fs::remove_file(root.join("catalog.sqlite")).unwrap();
+    assert_eq!(dataset(&["inspect", directory.to_str().unwrap()]), run);
+    assert_eq!(dataset(&["reindex", folder]), serde_json::json!([run]));
+    assert_eq!(dataset(&["replay", folder, id]), run);
+}

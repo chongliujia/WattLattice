@@ -111,6 +111,7 @@ fn compact_and_normal_views_keep_grid_and_filtered_rows_accessible() {
             "ZVS 初筛",
             "工况算例 JSON",
             "工况结果 CSV",
+            "数据集",
             "运行扫描    F5",
             "‹   返回原理图",
         ]
@@ -182,7 +183,7 @@ fn compact_and_normal_views_keep_grid_and_filtered_rows_accessible() {
                     }
                 }
                 assert!(seen, "{target} not shown at {size:?} for {lang:?}");
-                assert_eq!(buttons.len(), 6, "{size:?} {lang:?}");
+                assert_eq!(buttons.len(), controls.len(), "{size:?} {lang:?}");
             }
         }
     }
@@ -276,6 +277,49 @@ fn joint_screen_distinguishes_unknown_direction_and_peak_violations() {
     assert_eq!(view.category(&over), 2);
 }
 
+fn compact_frame(ctx: &Context, s: &mut Studio, events: Vec<Event>) -> FullOutput {
+    ctx.run(
+        RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(960., 630.))),
+            events,
+            ..Default::default()
+        },
+        |c| s.layout(c),
+    )
+}
+fn click(ctx: &Context, s: &mut Studio, name: &str, offset: f32) {
+    let name = tr(name);
+    let pos = compact_frame(ctx, s, vec![])
+        .shapes
+        .iter()
+        .rev()
+        .find_map(|item| {
+            if let Shape::Text(t) = &item.shape {
+                if t.galley.text() == name {
+                    return Some(t.visual_bounding_rect().center() + vec2(offset, 0.));
+                }
+            }
+            None
+        })
+        .unwrap_or_else(|| panic!("missing {name}"));
+    compact_frame(ctx, s, vec![Event::PointerMoved(pos)]);
+    for pressed in [true, false] {
+        compact_frame(
+            ctx,
+            s,
+            vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    pressed,
+                    button: PointerButton::Primary,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+    }
+}
+
 #[test]
 fn compact_zvs_controls_switch_model_without_losing_device_values() {
     for lang in [Language::Chinese, Language::English] {
@@ -284,70 +328,30 @@ fn compact_zvs_controls_switch_model_without_losing_device_values() {
         s.perform(Operating, &ctx);
         finish(&mut s);
         i18n::set(lang);
-        let frame = |s: &mut Studio, events| {
-            ctx.run(
-                RawInput {
-                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(960., 630.))),
-                    events,
-                    ..Default::default()
-                },
-                |c| s.layout(c),
-            )
-        };
-        let click = |s: &mut Studio, name: &str, offset: f32| {
-            let name = tr(name);
-            let pos = frame(s, vec![])
-                .shapes
-                .iter()
-                .find_map(|item| {
-                    if let Shape::Text(t) = &item.shape {
-                        if t.galley.text() == name {
-                            return Some(t.visual_bounding_rect().center() + vec2(offset, 0.));
-                        }
-                    }
-                    None
-                })
-                .unwrap_or_else(|| panic!("missing {name}"));
-            frame(s, vec![Event::PointerMoved(pos)]);
-            for pressed in [true, false] {
-                frame(
-                    s,
-                    vec![
-                        Event::PointerMoved(pos),
-                        Event::PointerButton {
-                            pos,
-                            pressed,
-                            button: PointerButton::Primary,
-                            modifiers: Modifiers::NONE,
-                        },
-                    ],
-                );
-            }
-        };
-        click(&mut s, "ZVS 初筛", 0.);
+        click(&ctx, &mut s, "ZVS 初筛", 0.);
         assert!(s.operating.view.zvs && !s.dirty());
-        click(&mut s, "电荷估算", 0.);
+        click(&ctx, &mut s, "电荷估算", 0.);
         assert!(request(&s.doc).is_err());
         for (name, value) in [
             ("原边 Cq", "1000"),
             ("副边 Cq", "2000"),
             ("死区时间", "100"),
         ] {
-            click(&mut s, name, 76.);
-            frame(&mut s, vec![Event::Text(value.to_owned())]);
+            click(&ctx, &mut s, name, 76.);
+            compact_frame(&ctx, &mut s, vec![Event::Text(value.to_owned())]);
         }
         let preset = request(&s.doc).unwrap().charge.unwrap();
         assert_eq!(
             [preset.primary_pf, preset.secondary_pf, preset.dead_ns],
             [1000., 2000., 100.]
         );
-        click(&mut s, "运行扫描    F5", 0.);
+        click(&ctx, &mut s, "运行扫描    F5", 0.);
         finish(&mut s);
         assert_eq!(s.operating.result.as_ref().unwrap().charge, Some(preset));
-        click(&mut s, "仅判极性", 0.);
+        click(&ctx, &mut s, "仅判极性", 0.);
         assert!(request(&s.doc).unwrap().charge.is_none());
         assert!(!s.dirty() && s.operating_export(OperatingCsv).is_err());
-        click(&mut s, "电荷估算", 0.);
+        click(&ctx, &mut s, "电荷估算", 0.);
         assert_eq!(request(&s.doc).unwrap().charge, Some(preset));
         assert!(s.operating_export(OperatingCsv).is_ok());
     }
@@ -430,4 +434,157 @@ fn foil_axis_edits_invalidate_exports_and_apply_goes_to_ac_loss() {
     s.perform(Undo, &ctx);
     assert_eq!(s.doc.design.kw, 100.);
     assert!(!s.doc.ac.coupled);
+}
+
+fn wait_for_archive(ctx: &Context, s: &mut Studio) {
+    let start = Instant::now();
+    while s.operating.archive_busy() {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        compact_frame(ctx, s, vec![]);
+        std::thread::sleep(Duration::from_millis(3));
+    }
+    compact_frame(ctx, s, vec![]);
+}
+
+fn check_archive_layout(ctx: &Context, s: &mut Studio) {
+    // The minimum window with 16 px type has 840 x 551 logical points.
+    crate::theme::typography(ctx, 14);
+    let screen = Rect::from_min_size(Pos2::ZERO, vec2(840., 551.));
+    let frame = |s: &mut Studio| {
+        ctx.run(
+            RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ctx| s.layout(ctx),
+        )
+    };
+    frame(s);
+    let output = frame(s);
+    let mut expected = [
+        "归档扫描",
+        "校验文件",
+        "复算核对",
+        "复制目录",
+        "关闭",
+        "归档时间 (UTC)",
+        "DAB 扫描数据集",
+    ]
+    .map(tr)
+    .to_vec();
+    for item in output.shapes {
+        if let Shape::Text(t) = item.shape {
+            let text = t.galley.text().trim();
+            if expected.iter().any(|x| x == text) {
+                let bounds = t.visual_bounding_rect();
+                assert!(
+                    screen.contains_rect(bounds) && item.clip_rect.contains_rect(bounds),
+                    "clipped {text} at {bounds:?}"
+                );
+                expected.retain(|x| x != text);
+            }
+        }
+    }
+    assert!(expected.is_empty(), "{expected:?}");
+    compact_frame(ctx, s, vec![]);
+}
+
+#[test]
+fn dataset_modal_archives_the_full_sweep_and_checks_it_even_with_stale_inputs() {
+    for lang in [Language::English, Language::Chinese] {
+        let ctx = Context::default();
+        let mut s = Studio::new(&ctx, None, None);
+        i18n::set(lang);
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("交错绕组.wlproj");
+        let root = file.with_extension("wldata");
+        s.perform(Operating, &ctx);
+        finish(&mut s);
+        s.operating.view.filter = 1;
+        assert!(s.file_action(SaveAs, file.clone(), &ctx));
+        let original = std::fs::read(&file).unwrap();
+        let csv = s.operating_export(OperatingCsv).unwrap();
+        click(&ctx, &mut s, "数据集", 0.);
+        assert!(s.operating.archive_open());
+        wait_for_archive(&ctx, &mut s);
+        assert!(
+            !root.exists(),
+            "viewing the dialog should not create a dataset"
+        );
+        click(&ctx, &mut s, "归档扫描", 0.);
+        wait_for_archive(&ctx, &mut s);
+        assert_eq!(s.operating.archive_status(), Some("归档完成"));
+        let rows = wl_dataset::list(&root).unwrap();
+        assert_eq!(rows.len(), 1);
+        let run = &rows[0];
+        assert_eq!(run.rows, 270);
+        assert!(run.unreachable > 0 && run.peak_limit > 0);
+        assert_eq!(run.rows, run.passed + run.peak_limit + run.unreachable);
+        click(&ctx, &mut s, "校验文件", 0.);
+        wait_for_archive(&ctx, &mut s);
+        assert_eq!(s.operating.archive_status(), Some("校验通过"));
+        click(&ctx, &mut s, "复算核对", 0.);
+        wait_for_archive(&ctx, &mut s);
+        assert_eq!(s.operating.archive_status(), Some("复算一致"));
+        check_archive_layout(&ctx, &mut s);
+        click(&ctx, &mut s, "关闭", 0.);
+        assert!(!s.operating.archive_open() && !s.dirty());
+        assert_eq!(s.operating_export(OperatingCsv).unwrap(), csv);
+        s.doc.design.gap += 0.25;
+        assert!(s.operating_export(OperatingCsv).is_err());
+        click(&ctx, &mut s, "数据集", 0.);
+        wait_for_archive(&ctx, &mut s);
+        click(&ctx, &mut s, "归档扫描", 0.);
+        assert!(!s.operating.archive_busy());
+        assert_eq!(wl_dataset::list(&root).unwrap().len(), 1);
+        click(&ctx, &mut s, "复算核对", 0.);
+        wait_for_archive(&ctx, &mut s);
+        assert_eq!(s.operating.archive_status(), Some("复算一致"));
+        std::fs::write(
+            root.join("runs").join(&run.id).join("points.parquet"),
+            b"truncated",
+        )
+        .unwrap();
+        click(&ctx, &mut s, "校验文件", 0.);
+        wait_for_archive(&ctx, &mut s);
+        assert_eq!(s.operating.archive_status(), Some("数据集操作失败"));
+        click(&ctx, &mut s, "关闭", 0.);
+        assert!(s.doc.operating_view && s.dirty());
+        assert_eq!(std::fs::read(file).unwrap(), original);
+    }
+}
+
+#[test]
+fn archive_without_a_saved_project_waits_for_a_path_and_owns_shortcuts() {
+    let ctx = Context::default();
+    let mut s = Studio::new(&ctx, None, None);
+    s.perform(Operating, &ctx);
+    finish(&mut s);
+    click(&ctx, &mut s, "数据集", 0.);
+    assert!(s.operating.archive_open() && !s.operating.archive_busy());
+    click(&ctx, &mut s, "归档扫描", 0.);
+    assert!(!s.operating.archive_busy());
+    assert!(s.operating.archive_status().is_none());
+
+    let key = |s: &mut Studio, key: Key, modifiers: Modifiers| {
+        let _ = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(960., 630.))),
+                events: vec![Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                }],
+                ..Default::default()
+            },
+            |ctx| eframe::App::update(s, ctx, &mut eframe::Frame::_new_kittest()),
+        );
+    };
+    key(&mut s, Key::S, Modifiers::COMMAND);
+    assert!(s.operating.archive_open() && s.browser.is_none());
+    key(&mut s, Key::Escape, Modifiers::NONE);
+    assert!(!s.operating.archive_open());
+    assert!(s.doc.operating_view && !s.dirty());
 }

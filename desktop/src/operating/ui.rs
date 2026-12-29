@@ -476,7 +476,13 @@ impl Studio {
         let prev = self.edit();
         let busy = self.operating.running();
         let mut back = strip(ui, toolbar, false);
+        let compact_toolbar = area.width() < 1000.;
+        if compact_toolbar {
+            back.spacing_mut().button_padding.x = 4.;
+            back.spacing_mut().item_spacing.x = 4.;
+        }
         let escape = self.browser.is_none()
+            && !self.operating.archive_open()
             && self.pending.is_none()
             && self.search.is_none()
             && !self.help
@@ -492,7 +498,7 @@ impl Studio {
             command = Some(destination);
         }
         back.separator();
-        if !small {
+        if !compact_toolbar {
             back.label(
                 RichText::new(crate::i18n::tr("DAB 工况扫描"))
                     .size(type_size(&p, 16.))
@@ -571,7 +577,7 @@ impl Studio {
             .as_ref()
             .is_some_and(|i| request.as_ref().is_ok_and(|q| q == i));
         let valid = matches && panel.result.is_some();
-        if !small && (!with_foil || wide) {
+        if !compact_toolbar && (!with_foil || wide) {
             back.colored_label(
                 MUTED,
                 crate::i18n::tr(if phase {
@@ -581,12 +587,16 @@ impl Studio {
                 }),
             );
         }
-        if wide {
+        if area.width() >= 1190. {
             if let Ok(i) = &request {
                 back.colored_label(BLUE, crate::i18n::tr(format!("{} 个工况", count(i))));
             }
         }
         let mut controls = strip(ui, toolbar, true);
+        if compact_toolbar {
+            controls.spacing_mut().button_padding.x = 4.;
+            controls.spacing_mut().item_spacing.x = 4.;
+        }
         if busy {
             if controls
                 .button(RichText::new(crate::i18n::tr("取消扫描")).color(WARN))
@@ -622,6 +632,15 @@ impl Studio {
             {
                 command = Some(a);
             }
+        }
+        if controls
+            .button(RichText::new(crate::i18n::tr("数据集")).color(TEAL))
+            .on_hover_text(crate::i18n::tr(
+                "将整组工况存为 Parquet，查看并校验本地归档。",
+            ))
+            .clicked()
+        {
+            panel.archive.open(ui.ctx(), self.path.as_deref());
         }
         let mut status = String::new();
         let mut color = MUTED;
@@ -784,7 +803,14 @@ impl Studio {
                 MUTED,
             );
         }
-        if let Some(action) = command {
+        if panel.archive_open() && self.pending.is_none() && self.browser.is_none() {
+            let current = panel
+                .input
+                .as_ref()
+                .zip(panel.result.as_ref())
+                .filter(|_| valid && !busy);
+            panel.archive.show(ui.ctx(), &self.icons, current);
+        } else if let Some(action) = command {
             self.perform(action, ui.ctx());
         } else if apply {
             if let Err(e) = self.apply_operating(ui.ctx()) {

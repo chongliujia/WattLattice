@@ -1,0 +1,28 @@
+编辑工况	Edit targets
+调整本工程的电压、功率和频率，预览电路与磁件工作点。	Edit voltage, power and frequency to compare circuit and magnetic operating points.
+在工程总览选择「编辑工况」，可对照电路和磁件的 DAB 预览。应用后，打开相应工作区即可复算。	In Overview, choose Edit targets to compare the circuit and transformer previews. Open a workspace after applying to recalculate.
+DAB 工况预览	DAB operating point
+工况参数	Input
+当前值	Current
+新值	Proposed
+手动移相	Manual phase shift
+磁件目标功率	Magnetic target
+电路移相角	Circuit phase
+请输入 −90° 至 90° 的移相角	Enter a phase shift from −90° to 90°
+单移相预览	SPS preview
+电路按手动移相计算。磁件按目标功率计算，忽略外接电感和电阻。	Circuits uses the specified phase. Magnetics uses the power target with no external inductance or resistance.
+电路计入折算到原边的外接电感和电阻。磁件仅使用 FEM 漏感。	Circuits includes external L and R referred to the primary. Magnetics uses only the FEM leakage inductance.
+交流铜损沿用独立的正弦电流设定，频率与本工程同步。	AC Loss uses the project frequency with its own sinusoidal current setting.
+交流铜损使用磁件目标功率，不跟随手动移相。请单独求解。	AC Loss uses the magnetic power target, independent of the circuit phase. Solve it separately.
+交流铜损沿用电路目标和外接阻抗，按频变阻抗重新计算工作点。	AC Loss uses the circuit target and external L and R. It recalculates with frequency-dependent winding impedance.
+交流铜损沿用电路目标和外接阻抗，需单独求解各次谐波。	AC Loss uses the circuit target and external impedance. Solve the harmonics separately.
+恢复当前值	Reset
+应用工况	Apply targets
+应用草稿	Apply draft
+目标超出移相 0° 至 90° 的输出范围。	Target outside the power range for 0° to 90°.
+电路原边峰值超出设定上限。	The circuit exceeds the primary peak limit.
+应用后保留基准，可一步撤销。	The baseline stays fixed. Undo restores all inputs.
+已更新工况。进入工作区复算，或撤销本次修改。	Targets updated. Open a workspace to recalculate or undo the change.
+旧工况求解中	Old run active
+结果已同步	Up to date
+需复算	Recalculate

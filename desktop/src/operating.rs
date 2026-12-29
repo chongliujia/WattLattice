@@ -1,4 +1,5 @@
 //! Project-specific DAB sweeps. The magnetic benchmark uses a separate fixed dataset.
+mod archive;
 mod foil;
 mod plot;
 #[cfg(test)]
@@ -279,6 +280,7 @@ impl Drop for Worker {
 
 #[derive(Default)]
 pub struct Panel {
+    archive: archive::Dialog,
     input: Option<Input>,
     result: Option<Output>,
     worker: Option<Worker>,

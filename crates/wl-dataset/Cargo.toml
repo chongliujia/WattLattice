@@ -1,0 +1,21 @@
+[package]
+name = "wl-dataset"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+wl-data.workspace = true
+wl-storage.workspace = true
+wl-studio.workspace = true
+wl-provenance.workspace = true
+arrow-array.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
