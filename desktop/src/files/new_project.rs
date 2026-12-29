@@ -3,6 +3,25 @@ use super::*;
 use eframe::egui::text::{CCursor, CCursorRange};
 
 impl Browser {
+    pub(crate) fn initial_project(&self, font: u8) -> Result<crate::design::Project, String> {
+        if self.guided {
+            self.wizard
+                .as_deref()
+                .ok_or("请先完成工作点预览")?
+                .project(font)
+        } else {
+            Ok(crate::design::Project::with_circuit(
+                self.template.graph(),
+                font,
+            ))
+        }
+    }
+
+    #[cfg(any(test, feature = "walkthrough"))]
+    pub(crate) fn wizard_busy(&self) -> bool {
+        self.guided && self.wizard.as_ref().is_none_or(|w| w.busy())
+    }
+
     pub(super) fn available_name(dir: &Path, base: &str) -> String {
         for i in 1..=999 {
             let name = if i == 1 {
@@ -104,8 +123,8 @@ impl Browser {
             .area(Modal::default_area(id).fade_in(false))
             .frame(Frame::popup(&ctx.style()).inner_margin(20).corner_radius(9))
             .show(ctx, |ui| {
-                ui.set_width(476.);
-                ui.spacing_mut().item_spacing = vec2(8., 10.);
+                ui.set_width(if self.guided { 724. } else { 510. });
+                ui.spacing_mut().item_spacing = vec2(8., 8.);
                 let mut submit = false;
                 let title = spot(ui, ui.available_width(), 29.);
                 icons.draw(
@@ -123,6 +142,22 @@ impl Browser {
                     20.,
                     INK,
                 );
+                let switch = title.with_max_x(title.right() - 38.);
+                let mut tabs = ui.new_child(
+                    UiBuilder::new()
+                        .max_rect(switch)
+                        .layout(Layout::right_to_left(Align::Center)),
+                );
+                let guided_before = self.guided;
+                tabs.selectable_value(&mut self.guided, true, crate::i18n::tr("DAB 设计向导"));
+                tabs.selectable_value(&mut self.guided, false, crate::i18n::tr("快速创建"));
+                if self.guided != guided_before {
+                    self.err.clear();
+                    if let Some(w) = &mut self.wizard {
+                        w.pause();
+                    }
+                    ctx.request_repaint();
+                }
                 let close =
                     Rect::from_center_size(title.right_center() - vec2(12., 0.), Vec2::splat(26.));
                 let hit = ui.interact(close, ui.id().with("close"), Sense::click());
@@ -139,7 +174,7 @@ impl Browser {
                 ui.separator();
                 let field = |ui: &mut Ui, txt: &str| {
                     ui.add_sized(
-                        [72., 30.],
+                        [if crate::i18n::english() { 100. } else { 72. }, 30.],
                         Label::new(RichText::new(crate::i18n::tr(txt)).color(MUTED)),
                     );
                 };
@@ -147,7 +182,7 @@ impl Browser {
                     field(ui, "工程名称");
                     let mut edit = TextEdit::singleline(&mut self.name)
                         .hint_text(crate::i18n::tr("输入工程名称"))
-                        .desired_width(378.)
+                        .desired_width(ui.available_width() - 16.)
                         .margin(Margin::symmetric(8, 7))
                         .show(ui);
                     if self.focus_name {
@@ -164,7 +199,7 @@ impl Browser {
                     let dir = ui.add(
                         TextEdit::singleline(&mut self.dir)
                             .hint_text(crate::i18n::tr("输入目录或点击浏览"))
-                            .desired_width(295.)
+                            .desired_width(ui.available_width() - 99.)
                             .margin(Margin::symmetric(8, 7)),
                     );
                     if dir.changed() {
@@ -192,29 +227,45 @@ impl Browser {
                         self.refresh();
                     }
                 });
-                if self.folders_visible {
-                    self.project_folders(ui, icons);
-                }
-                ui.horizontal(|ui| {
-                    field(ui, "初始电路");
-                    ui.spacing_mut().interact_size.y = 30.;
-                    ComboBox::from_id_salt("new-template")
-                        .width(ui.available_width())
-                        .selected_text(crate::i18n::tr(self.template.title()))
-                        .show_ui(ui, |ui| {
-                            for t in std::iter::once(Template::Blank).chain(Template::EXAMPLES) {
-                                ui.selectable_value(
-                                    &mut self.template,
-                                    t,
-                                    crate::i18n::tr(t.title()),
-                                );
-                            }
+                let mut ready = true;
+                let max_h = (ctx.screen_rect().height() - 232.).max(135.);
+                ScrollArea::vertical()
+                    .id_salt(("new-body", self.guided, self.folders_visible))
+                    .max_height(max_h)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        if self.folders_visible {
+                            self.project_folders(ui, icons);
+                        }
+                        if self.guided {
+                            ready = self.wizard.get_or_insert_with(Default::default).show(ui);
+                            return;
+                        }
+                        ui.horizontal(|ui| {
+                            field(ui, "初始电路");
+                            ui.spacing_mut().interact_size.y = 30.;
+                            ComboBox::from_id_salt("new-template")
+                                .width(ui.available_width())
+                                .selected_text(crate::i18n::tr(self.template.title()))
+                                .show_ui(ui, |ui| {
+                                    for t in
+                                        std::iter::once(Template::Blank).chain(Template::EXAMPLES)
+                                    {
+                                        ui.selectable_value(
+                                            &mut self.template,
+                                            t,
+                                            crate::i18n::tr(t.title()),
+                                        );
+                                    }
+                                });
                         });
-                });
-                ui.label(
-                    RichText::new(crate::i18n::tr("磁件采用默认参数，创建后进入工程总览。"))
-                        .color(MUTED),
-                );
+                        ui.label(
+                            RichText::new(crate::i18n::tr(
+                                "磁件采用默认参数，创建后进入工程总览。",
+                            ))
+                            .color(MUTED),
+                        );
+                    });
                 let path = new_project_path(Path::new(self.dir.trim()), &self.name).and_then(|p| {
                     if p.exists() {
                         Err("同名工程已存在，请更换名称或保存位置".to_owned())
@@ -264,19 +315,47 @@ impl Browser {
                     .on_hover_text(detail);
                 ui.add_space(2.);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let create =
-                        Button::new(RichText::new(crate::i18n::tr("创建工程")).color(WHITE))
-                            .min_size(vec2(110., 32.))
-                            .fill(TEAL);
-                    submit |= ui.add_enabled(path.is_ok(), create).clicked();
+                    let review =
+                        self.guided && self.wizard.as_ref().is_some_and(|w| w.needs_review());
+                    let create = Button::new(
+                        RichText::new(crate::i18n::tr(if review {
+                            "保存草稿"
+                        } else {
+                            "创建工程"
+                        }))
+                        .color(WHITE),
+                    )
+                    .min_size(vec2(110., 32.))
+                    .fill(TEAL);
+                    submit |= ui
+                        .add_enabled(
+                            path.is_ok() && ready && guided_before == self.guided,
+                            create,
+                        )
+                        .clicked();
                     if ui
                         .add_sized([80., 32.], Button::new(crate::i18n::tr("取消")))
                         .clicked()
                     {
                         choice = Some(None);
                     }
+                    if self.guided {
+                        let note = crate::i18n::tr(if review {
+                            "该工况未满足目标或峰值限制，仍可保存工程继续调整。"
+                        } else {
+                            "电路预览采用静磁漏感和单移相控制。交流铜损需单独求解。"
+                        });
+                        ui.add(
+                            Label::new(RichText::new(note).size(12.).color(if review {
+                                WARN
+                            } else {
+                                MUTED
+                            }))
+                            .wrap(),
+                        );
+                    }
                 });
-                if submit && choice.is_none() {
+                if ready && submit && choice.is_none() && guided_before == self.guided {
                     if let Ok(path) = path {
                         choice = Some(Some(path));
                     }

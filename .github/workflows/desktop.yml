@@ -95,6 +95,12 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/user-test
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/dab-design --dab-wizard
+          test -s "runs/dab-design/DAB study.wlproj"
+          for lang in en zh; do
+            test -s "runs/dab-design/wizard-$lang.png"
+            test -s "docs/images/wizard-$lang.png"
+          done
           test -s runs/user-test/32-compact.png
           test -s runs/user-test/42-loop.png
           test -s runs/user-test/44-emi.png
@@ -174,6 +180,8 @@ jobs:
             runs/local-study/WattLattice-local-loss.zip
             runs/fringing-ui/*.png
             runs/WattLattice-fringing.zip
+            runs/dab-design/*.png
+            runs/dab-design/*.wlproj
             runs/loaded-gap-ui/*.png
             runs/WattLattice-loaded-gap.zip
             runs/coupled-study/WattLattice-coupled.zip

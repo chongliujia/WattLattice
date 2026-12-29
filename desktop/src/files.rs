@@ -1,4 +1,6 @@
 use crate::{design::new_project_path, overview::Template, theme::*};
+mod dab_plan;
+mod dab_wizard;
 mod new_project;
 #[cfg(test)]
 mod tests;
@@ -247,7 +249,9 @@ pub enum AfterSave {
 }
 pub struct Browser {
     pub action: Action,
-    pub template: Template,
+    template: Template,
+    guided: bool,
+    wizard: Option<Box<dab_wizard::Wizard>>,
     pub after_save: Option<AfterSave>,
     focus_name: bool,
     folders_visible: bool,
@@ -299,6 +303,8 @@ impl Browser {
         let mut b = Self {
             action,
             template: Template::Blank,
+            guided: false,
+            wizard: None,
             after_save: None,
             focus_name: matches!(action, New | Save | SaveAs),
             folders_visible: false,

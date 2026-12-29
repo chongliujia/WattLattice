@@ -34,6 +34,16 @@ The development profile keeps the desktop UI unoptimized and optimizes the numer
 - **Run** a simulation in **Circuits** by selecting a component, editing its values and pressing F5. In **Scope**, Space pauses or resumes playback. **Full** reveals the complete record and **Loop** repeats the same samples.
 - **Navigation** uses Ctrl or Cmd with 1, 2 or 3 for **Overview**, **Circuits** and **Magnetics**. Projects reopen in the saved workspace. A project saved from **Tasks** reopens in **Overview** because task history only lasts for the session. The initial font size is 13 px. Adjust it in **Magnetics → View**. New projects inherit the current size.
 
+## Start a DAB design
+
+Choose **New project → DAB design**. Start from **100 kW · P–S** or **15 kW · P–S–P**. Enter the bus voltages, target power, switching frequency, turn counts, primary peak limit and external series inductance. You can switch between the presets without losing your edits in this dialog.
+
+![DAB design with the current winding, circuit preview and a suggested secondary turn count](docs/images/wizard-en.png)
+
+The preview uses the same leakage FEM and single phase shift model as **Circuits**. At 100 kW the original 20:10 design gives 172.78 A primary RMS. With 20:8 the model gives 140.32 A. **Apply turn count** updates the preview. Restore the original count to compare. **Create** saves the displayed values and opens **Overview**. **Open schematic** runs the circuit.
+
+A missed target or exceeded peak limit changes the action to **Save draft**. A separate warning marks points outside the N87 loss fit. The turn search checks a few integer choices at fixed power. Check AC copper loss, temperature and magnetic limits separately.
+
 ## Try a full-bridge inverter
 
 In a new project, choose **Circuits → Templates → Full bridge**. The 400 V, 20 kHz example drives a 120 µH inductor in series with an 8 Ω resistor. Press F5, then click **Live**. Traces fill the first screen from left to right and scroll across a fixed grid. Gate commands on the schematic follow the scope time.

@@ -158,3 +158,52 @@ fn noise_edit_and_undo_preserve_raw_trace_and_refuse_stale_csv() {
     assert!(s.circuit_export(MeasurementCsv).is_err());
     assert!(s.circuit_export(CircuitCsv).is_err());
 }
+
+#[test]
+fn scrolling_the_library_does_not_move_inspector_or_progress() {
+    let ctx = Context::default();
+    let draw = |events| {
+        let mut top = [0.; 3];
+        let out = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800., 320.))),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                CentralPanel::default().show(ctx, |ui| {
+                    for (i, id) in ["circuit-library", "circuit-inspector", "circuit-progress"]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        let rect =
+                            Rect::from_min_size(pos2(20. + i as f32 * 240., 20.), vec2(210., 200.));
+                        rail(ui, id, rect, |ui| {
+                            top[i] = ui.cursor().top();
+                            ui.allocate_space(vec2(180., 600.));
+                        });
+                    }
+                });
+            },
+        );
+        for shape in out.shapes {
+            if let Shape::Text(t) = shape.shape {
+                assert!(!t.galley.text().contains("use of ScrollArea ID"));
+            }
+        }
+        top
+    };
+    let pos = pos2(80., 98.);
+    let before = draw(vec![Event::PointerMoved(pos)]);
+    draw(vec![
+        Event::PointerMoved(pos),
+        Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: vec2(0., -60.),
+            modifiers: Modifiers::NONE,
+        },
+    ]);
+    let after = draw(vec![]);
+    assert!(after[0] < before[0], "{before:?} -> {after:?}");
+    assert_eq!(&after[1..], &before[1..]);
+}

@@ -670,10 +670,10 @@ impl Studio {
     fn create_project(
         &mut self,
         path: PathBuf,
-        template: overview::Template,
+        browser: &Browser,
         ctx: &Context,
     ) -> Result<(), String> {
-        let project = Project::with_circuit(template.graph(), self.doc.font);
+        let project = browser.initial_project(self.doc.font)?;
         // Keep the current project, edits and running jobs intact until the new file exists.
         design::create_project(&path, &project)?;
         self.install(project, ctx);
@@ -759,7 +759,7 @@ impl Studio {
                 None => self.browser = Some(browser),
                 Some(None) => {}
                 Some(Some(path)) if browser.action == New => {
-                    if let Err(e) = self.create_project(path, browser.template, ctx) {
+                    if let Err(e) = self.create_project(path, &browser, ctx) {
                         browser.set_error(e);
                         self.browser = Some(browser);
                     }
@@ -780,6 +780,7 @@ impl Studio {
                 ui.set_width(464.);
                 ui.heading(crate::i18n::tr("WattLattice Studio    ·    桌面工作台"));
                 ui.label(crate::i18n::tr("点击「新建工程」填写名称，选择目录和初始电路。点击「创建工程」后自动保存为 .wlproj 文件。"));
+                ui.label(crate::i18n::tr("新建时选择「DAB 设计向导」，可输入电压、功率和频率，预览移相角与电流，再决定是否采用建议匝数。"));
                 ui.label(crate::i18n::tr("顶部常驻导航可以切换工作区。Ctrl 或 Cmd 配合 1、2、3 切到工程总览、电力电子、磁件设计。切换页面会保留编辑内容。"));
                 ui.label(crate::i18n::tr("在「电力电子」选择 DAB、Buck、Boost、全桥逆变、LLC、RLC 或空白原理图。拖入元件，点击两个端口接线，用接线点分支。按 R 旋转、Delete 删除、F5 仿真。工程变压器与磁件设计共用绕组。"));
                 ui.label(crate::i18n::tr("DAB 电路可点「工况扫描」。输入多组电压、频率和功率或移相角，按 F5。选择格点后可应用到电路，或导出完整 CSV。"));

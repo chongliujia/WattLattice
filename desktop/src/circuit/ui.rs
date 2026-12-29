@@ -48,8 +48,10 @@ fn section(ui: &Ui, r: Rect, icons: &Icons, name: &str, title: &str) {
     );
     line(&p, r.left_bottom(), r.right_bottom(), BORDER);
 }
-fn rail(ui: &mut Ui, rect: Rect, content: impl FnOnce(&mut Ui)) {
-    let mut child = ui.new_child(UiBuilder::new().max_rect(rect));
+fn rail(ui: &mut Ui, id: &'static str, rect: Rect, content: impl FnOnce(&mut Ui)) {
+    // These panels coexist in the same parent. Scope both the scroll
+    // offsets and the interactive children independently of screen size.
+    let mut child = ui.new_child(UiBuilder::new().id_salt(id).max_rect(rect));
     child.set_clip_rect(rect);
     child.spacing_mut().item_spacing = Vec2::ZERO;
     ScrollArea::vertical().show(&mut child, content);
@@ -485,7 +487,9 @@ impl Studio {
                     "参数与结果"
                 },
             );
-            rail(ui, inner, |ui| c.inspector(ui, doc, &mut action));
+            rail(ui, "circuit-inspector", inner, |ui| {
+                c.inspector(ui, doc, &mut action)
+            });
         }
         let mut sample = None;
         if c.hide_scope && !c.expanded || doc.circuit.parts.is_empty() {
@@ -537,7 +541,7 @@ impl Panel {
     fn library(&mut self, ui: &mut Ui, r: Rect, icons: &Icons) {
         let (bar, inner) = head(r, 36.);
         section(ui, bar, icons, "layers", "元件库");
-        rail(ui, inner, |ui| {
+        rail(ui, "circuit-library", inner, |ui| {
             use Kind::*;
             for (name, group) in [
                 ("电源与接线", &[Source, Junction][..]),
@@ -1352,7 +1356,7 @@ impl Panel {
             let run = &self.run;
             let elapsed = run.elapsed();
             let total = elapsed.as_secs_f32().max(1e-9);
-            rail(ui, rect, |ui| {
+            rail(ui, "circuit-progress", rect, |ui| {
                 for (i, (name, at)) in run.stages.iter().enumerate() {
                     let end = run.stages.get(i + 1).map_or(elapsed, |(_, t)| *t);
                     let millis = (end - *at).as_secs_f64() * 1e3;

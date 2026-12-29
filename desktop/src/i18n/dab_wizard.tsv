@@ -1,0 +1,30 @@
+快速创建	Quick start
+DAB 设计向导	DAB design
+起始方案	Preset
+工作点预览	DAB circuit preview
+峰值未超限	Within peak limit
+90° 时的输出功率	Output at 90°
+请降低目标功率或减小串联电感。	Reduce the power target or series inductance.
+当前副边匝数	Current secondary turns
+恢复副边匝数	Restore secondary turns
+采用建议匝数	Apply turn count
+请降低目标功率，或调整匝比后复核峰值。	Reduce the target power or adjust the turns ratio and check peak current again.
+已复算附近的副边匝数，未找到峰值合规且能将原边有效值降低至少 1% 的方案。	No tested turn count stayed within the peak limit and reduced primary RMS by at least 1%.
+在当前匝比和频率下，移相 0° 至 90° 仍无法达到目标功率。	At this ratio and frequency, the target is out of reach between 0° and 90°.
+保存草稿	Save draft
+该工况未满足目标或峰值限制，仍可保存工程继续调整。	The power target or peak limit was missed. Save a draft to continue editing.
+正在计算漏感与移相角	Calculating leakage and phase shift
+请输入正整数匝数	Enter a positive whole number
+请输入非负电感值	Enter zero or a positive inductance
+请输入大于零的数值	Enter a positive number
+请先完成工作点预览	Wait for the operating point preview.
+工作点预览意外中断	Preview interrupted. Edit an input to retry.
+新建时选择「DAB 设计向导」，可输入电压、功率和频率，预览移相角与电流，再决定是否采用建议匝数。	In New project, choose DAB design to enter voltages, power and frequency. Review phase shift and current before applying a suggested turn count.
+方波峰值磁密	Square-wave peak B
+超出 N87 铁损拟合范围	Outside N87 loss fit
+按理想方波估算峰值磁密。N87 铁损拟合仅限 10–200 kHz、15–60 mT，超出范围时不估算铁损。	Peak B assumes ideal square-wave drive. The N87 loss fit covers 10–200 kHz and 15–60 mT. Loss is unavailable outside that range.
+建议副边匝数	Suggested secondary turns
+双层绕组 · 无气隙	Two winding layers · No core gap
+交错绕组 · 1 mm 气隙	Interleaved winding · 1 mm core gap
+在相同目标功率下，复算相邻匝数及按电压比匹配的整数匝数。仅列出符合峰值限制的建议。	Tests adjacent turn counts and integer ratios near the voltage match, at the same output power. Only candidates within the peak limit are suggested.
+电路预览采用静磁漏感和单移相控制。交流铜损需单独求解。	Circuit preview uses static leakage and single phase shift. Solve AC loss separately.

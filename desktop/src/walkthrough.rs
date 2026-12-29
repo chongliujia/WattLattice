@@ -1,5 +1,6 @@
 //! Optional real-window acceptance test. Only raw egui events edit the document.
 //! Run with --features walkthrough -- --walkthrough NEW_DIRECTORY.
+//! Append --dab-wizard to exercise project creation and the operating point preview.
 use super::*;
 use std::{collections::VecDeque, fs, time::Instant};
 
@@ -351,6 +352,61 @@ fn scenario() -> VecDeque<Step> {
         steps.insert(i + 2, Click("中文"));
     }
     steps
+}
+
+fn wizard_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command, Type};
+    [
+        Step::Wide,
+        Command(Key::N),
+        Type("DAB study"),
+        Click("DAB design"),
+        Capture("wizard-en"),
+        Click("10"),
+        Command(Key::A),
+        Type("20"),
+        Capture("wizard-unreachable-en"),
+        Click("Apply turn count"),
+        Capture("wizard-recovered-en"),
+        Click("15 kW · P–S–P"),
+        Capture("wizard-15kw-en"),
+        Click("15"),
+        Command(Key::A),
+        Type("0"),
+        Capture("wizard-invalid-en"),
+        Command(Key::A),
+        Type("12"),
+        Capture("wizard-12kw-en"),
+        Click("Apply turn count"),
+        Capture("wizard-applied-en"),
+        Click("Restore secondary turns   6"),
+        Step::Compact,
+        Capture("wizard-compact-en"),
+        Click("Cancel"),
+        Capture("wizard-cancelled-en"),
+        Step::Wide,
+        Click("中文"),
+        Command(Key::N),
+        Type("DAB study"),
+        Click("DAB 设计向导"),
+        Capture("wizard-zh"),
+        Click("15 kW · P–S–P"),
+        Click("15"),
+        Command(Key::A),
+        Type("12"),
+        Step::Compact,
+        Capture("wizard-compact-zh"),
+        Click("创建工程"),
+        Capture("wizard-created-zh"),
+        Step::Wide,
+        Click("打开原理图"),
+        Capture("wizard-circuit-zh"),
+        Command(Key::O),
+        Click("DAB study.wlproj"),
+        Click("打开"),
+        Capture("wizard-reopened-zh"),
+    ]
+    .into()
 }
 
 fn loaded_scenario() -> VecDeque<Step> {
@@ -718,6 +774,80 @@ impl Walkthrough {
         }
     }
 
+    fn verify_wizard(&self, ctx: &Context, name: &str) {
+        let s = &self.studio;
+        let path = self.folder.join("DAB study.wlproj");
+        assert_eq!(i18n::english(), name.ends_with("-en"));
+        assert!(!s.dirty());
+        match name {
+            "wizard-created-zh" | "wizard-reopened-zh" => {
+                assert!(s.workspace() == Overview && s.browser.is_none());
+                assert_eq!(s.path.as_ref(), Some(&path));
+                assert_eq!(Project::read(&path).unwrap().0, s.doc);
+                let d = s.doc.design;
+                assert_eq!((d.kw, d.vin, d.vout, d.khz), (12., 400., 160., 50.));
+                assert_eq!((d.np, d.ns), (12, 6));
+                assert_eq!(s.doc.reference.kw, d.kw);
+                assert_eq!(s.doc.circuit.dab_series(2.).unwrap(), (5., 0.));
+                assert!(s.doc.fringing.is_some_and(|g| g.loaded));
+            }
+            "wizard-circuit-zh" => {
+                assert_eq!(s.workspace(), Circuit);
+                let point = s.circuit.current(&s.doc).expect("wizard circuit solved");
+                assert!((point.pout_w.unwrap() - 12_000.).abs() < 1e-6);
+                assert_eq!(point.status, "PASS");
+            }
+            _ => {
+                assert!(s.workspace() == Overview && s.path.is_none());
+                assert!(!path.exists());
+                if name == "wizard-cancelled-en" {
+                    assert!(s.browser.is_none());
+                    return;
+                }
+                let browser = s.browser.as_ref().unwrap();
+                assert_eq!(browser.action, New);
+                let draft = browser.initial_project(s.doc.font);
+                if name == "wizard-unreachable-en" {
+                    label_position(ctx, "Save draft", true);
+                    label_position(ctx, "Unreachable", true);
+                    let draft = draft.unwrap();
+                    assert_eq!(draft.design.ns, 20);
+                    assert!(circuit::request(&draft).solve(|_| true).is_err());
+                    return;
+                }
+                label_position(ctx, &i18n::tr("创建工程"), true);
+                if name == "wizard-invalid-en" {
+                    assert!(
+                        draft.is_err(),
+                        "zero power cannot reuse the previous preview"
+                    );
+                    return;
+                }
+                let draft = draft.unwrap();
+                let (kw, ns) = match name {
+                    "wizard-en" | "wizard-zh" => (100., 10),
+                    "wizard-recovered-en" => (100., 8),
+                    "wizard-15kw-en" => (15., 6),
+                    "wizard-applied-en" => (12., 5),
+                    "wizard-12kw-en" | "wizard-compact-en" | "wizard-compact-zh" => (12., 6),
+                    _ => unreachable!(),
+                };
+                assert_eq!((draft.design.kw, draft.design.ns), (kw, ns));
+                // Check the actual values on screen against a single circuit run,
+                // independent of the sweep used for the preview.
+                let expected = circuit::request(&draft).solve(|_| true).unwrap();
+                for value in [
+                    format!("{:.3} µH", expected.leakage_uh.unwrap()),
+                    format!("{:.2}°", expected.phase_deg.unwrap()),
+                    format!("{:.2} A", expected.rms_a),
+                    format!("{:.2} A", expected.peak_a),
+                ] {
+                    label_position(ctx, &value, true);
+                }
+            }
+        }
+    }
+
     fn verify(&self, ctx: &Context, name: &str) {
         audit_english(ctx, name);
         let s = &self.studio;
@@ -730,6 +860,7 @@ impl Walkthrough {
             .unwrap()
         };
         match name {
+            name if name.starts_with("wizard-") => self.verify_wizard(ctx, name),
             name if name.starts_with("loaded-overview-") => {
                 assert!(s.workspace() == Overview && !s.dirty())
             }
@@ -1656,6 +1787,11 @@ impl eframe::App for Walkthrough {
             return;
         }
         if !self.events.is_empty()
+            || self
+                .studio
+                .browser
+                .as_ref()
+                .is_some_and(Browser::wizard_busy)
             || self.studio.worker.is_some()
             || self.studio.circuit.running()
             || self.studio.ac.running()
@@ -1716,7 +1852,9 @@ pub fn run(folder: PathBuf, matched: Option<PathBuf>) -> eframe::Result {
         fs::create_dir_all(parent).expect("create parent directory");
     }
     fs::create_dir(&folder).expect("choose a new output folder");
-    let steps = if let Some(path) = matched {
+    let steps = if matched.as_deref() == Some(std::path::Path::new("--dab-wizard")) {
+        wizard_scenario()
+    } else if let Some(path) = matched {
         let (sample, _) = Project::read(&path).expect("valid walkthrough project");
         if sample.ac_mode && sample.fringing.is_some_and(|g| g.loaded) {
             fs::copy(path, folder.join("Loaded gap.wlproj")).unwrap();

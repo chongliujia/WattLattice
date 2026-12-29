@@ -12,9 +12,13 @@ Extract the whole archive and open the application for your operating system. Ru
 
 The first launch uses English. Click **中文** in the top bar for Simplified Chinese. Click **EN** to switch back. The next launch uses the saved preference.
 
+## Start with a DAB operating point
+
+Choose **New project → DAB design**. Select a winding preset and enter the target power, bus voltages and frequency. Review the phase shift and primary peak. Try **Apply turn count** if a suggestion appears. **Create** opens the project overview. Choose **Open schematic** to simulate. **Save draft** lets you keep an unreachable or over-limit point for further editing.
+
 ## Try a full bridge
 
-1. Open **Templates → Full bridge** on the overview page, or open `examples/bridge-jitter.wlproj` with Ctrl+O or Cmd+O. The examples on macOS are inside `WattLattice.app/Contents/Resources/examples`. Save an editable copy outside the application bundle.
+1. Open **Examples & templates → Full bridge** on the overview page, or open `examples/bridge-jitter.wlproj` with Ctrl+O or Cmd+O. The examples on macOS are inside `WattLattice.app/Contents/Resources/examples`. Save an editable copy outside the application bundle.
 2. Press F5 to simulate, select **Live** and open **Trigger**. Select **Rising**, **I**, **0 A** and **Display persistence**. Select **Done**. Press Space to pause or resume.
 3. Select **Window CSV** to save the current acquisition with absolute simulation times. All examples use simulated data without hardware calibration.
 
@@ -41,6 +45,8 @@ Open `examples/fringing.wlproj`. Under **Gap fringing**, switch between **Gapped
 The [repository](https://github.com/chongliujia/WattLattice) includes build instructions, solver validation and scripts to check the exported data.
 
 ## 中文快速入门
+
+在「新建工程 → DAB 设计向导」选择绕组方案，输入功率、电压与频率，查看移相角与原边峰值。出现匝数建议时可点击「采用建议匝数」复算。创建后从总览点击「打开原理图」运行仿真。目标不可达或峰值超限时可保存草稿。
 
 完整解压后，在 Windows 双击 `wattlattice.exe`，Linux 桌面终端运行 `./wattlattice`，macOS 打开 `WattLattice.app`。首次启动默认英文，点击右上角 **中文** 切换，程序会记住语言。
 
