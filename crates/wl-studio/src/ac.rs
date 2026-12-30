@@ -6,6 +6,8 @@
 mod feedback;
 pub mod fringing;
 pub mod loaded;
+#[path = "sst_field.rs"]
+pub mod sst_field;
 mod transient;
 pub use feedback::{Feedback, FeedbackStep};
 use serde::{Deserialize, Serialize};

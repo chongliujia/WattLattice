@@ -939,7 +939,12 @@ fn startup_and_returns_land_at_the_project_without_starting_magnetics() {
     click(&ctx, &mut s, pos2(50., 61.));
     assert_eq!(s.workspace(), Overview);
     assert_eq!(s.report.id, 0);
-    click(&ctx, &mut s, pos2(667., 20.));
+    click_text(&ctx, &mut s, "SST");
+    assert_eq!(s.workspace(), Sst);
+    assert!(s.worker.is_none());
+    click(&ctx, &mut s, pos2(50., 61.));
+    assert_eq!(s.workspace(), Overview);
+    click_label(&ctx, &mut s, "求解任务");
     assert_eq!(s.workspace(), Tasks);
     assert!(s.worker.is_none());
     click(&ctx, &mut s, pos2(54., 65.));

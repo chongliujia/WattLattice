@@ -1,0 +1,27 @@
+SST 算例 JSON	SST input JSON
+SST 波形 CSV	SST waveforms CSV
+导入 T1	Use T1
+单模块固态变压器仿真    Ctrl / ⌘ + 4	Single-cell solid-state transformer    Ctrl / ⌘ + 4
+50 kW 固态变压器	50 kW SST
+创建后进入 SST，仿真 25 至 50 kW 负载阶跃。	Open SST and simulate a load step from 25 to 50 kW.
+点击 SST 可运行单模块仿真。默认参数供试算，导入 T1 可复制当前 DAB 工程的匝比和串联阻抗。	Open SST to simulate one converter cell. Use T1 copies the turns ratio and series impedance from the project's DAB circuit.
+请先按 F5 求解当前 SST 工况。	Press F5 to simulate the current SST settings.
+SST 仿真已取消	SST simulation cancelled
+SST 求解线程意外中断	SST simulation stopped unexpectedly
+从电路与磁件导入 T1	Use T1 from Circuits and Magnetics
+当前工程没有 DAB 原理图。可直接输入 SST 的变比和串联参数。	This project has no DAB schematic. Enter the SST turns ratio and impedance directly.
+正在计算 T1 窗口漏感…	Computing T1 window leakage…
+复制电路的原边折算参数。修改绕组后，请重新导入。	Copy primary-referred parameters. Import again after changing the winding.
+总电感已计入窗口漏感和外接电感。电阻仅取自原理图。	Total L includes leakage and external L. R comes from the schematic only.
+采用并仿真	Apply and run
+绕组匝比 Np/Ns	Turns ratio Np/Ns
+原边总电感 (µH)	Total L (µH)
+原边串联电阻 (mΩ)	Series R (mΩ)
+T1 窗口漏感 (µH)	T1 leakage (µH)
+外接电感 (µH)	External L (µH)
+SST 当前值	Current SST
+工程 T1	Project T1
+局部 SPS 周期	Local SPS periods
+原边桥压	MV bridge
+副边桥压	LV bridge
+T1 原边电流	T1 primary

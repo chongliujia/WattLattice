@@ -30,6 +30,13 @@ pub enum Action {
     MeasurementCsv,
     SpectrumCsv,
     LiveCsv,
+    Sst,
+    SstJson,
+    SstCsv,
+    SstEdges,
+    SstField,
+    SstDevices,
+    SstImport,
     Operating,
     OperatingCsv,
     OperatingJson,
@@ -105,7 +112,7 @@ pub const MAG: &[Action] = &[
     Model, Core, Material, Loss, Section, Winding, AcLoss, Grid, Explode, Run, Field, CoreCsv, Bh,
 ];
 pub const SIM: &[Action] = &[
-    Dab, Section, Circuit, Operating, Run, Monitor, Tasks, Playback, Log, Field, Mesh, Wave,
+    Dab, Section, Circuit, Operating, Sst, Run, Monitor, Tasks, Playback, Log, Field, Mesh, Wave,
     Export, Samples, Matrix,
 ];
 pub const ANALYZE: &[Action] = &[
@@ -138,6 +145,13 @@ impl Action {
             Redo => ("redo-2", "重做"),
             Run => ("play", "运行求解"),
             Circuit => ("circuit-board", "电力电子"),
+            Sst => ("workflow", "SST"),
+            SstJson => ("file-down", "SST 算例 JSON"),
+            SstCsv => ("table-2", "SST 波形 CSV"),
+            SstField => ("table-2", "T1 场 CSV"),
+            SstEdges => ("table-2", "开关事件 CSV"),
+            SstDevices => ("table-2", "器件应力 CSV"),
+            SstImport => ("magnet", "导入 T1"),
             Operating => ("grid-3x3", "工况扫描"),
             OperatingJson => ("file-down", "工况算例 JSON"),
             OperatingCsv => ("table-2", "工况结果 CSV"),
@@ -210,6 +224,11 @@ impl Action {
     }
     pub fn filename(self) -> &'static str {
         match self {
+            SstJson => "sst-input.json",
+            SstCsv => "sst-waveforms.csv",
+            SstEdges => "sst-edges.csv",
+            SstField => "sst-field.csv",
+            SstDevices => "sst-devices.csv",
             OperatingJson => "dab-sweep.json",
             OperatingCsv => "dab-sweep.csv",
             CircuitInput => "circuit-input.json",

@@ -1,0 +1,21 @@
+请选择完整的 DAB 周期	Select a complete DAB cycle.
+T1 与 SST 匝比不一致，请检查绕组或重新导入 T1。	The T1 and SST turns ratios differ. Check the winding or use T1 again.
+选定周期作周期延拓，按各阶电流求窗口直段铜损。仅单向分析，未加回电路。	One period drives the foil FEM. Loss covers the straight window section only and is excluded from circuit feedback.
+I² 覆盖率包含直流分量，不代表铜损覆盖率。周期首尾电流差较大时，请谨慎使用周期近似。	I² includes DC. Higher harmonics can carry more loss than their current suggests. Large end-to-start changes weaken the periodic approximation.
+带内总铜损	Band loss
+原边铜损	Primary loss
+副边铜损	Secondary loss
+I² 覆盖率	I² coverage
+周期首尾差	End − start
+T1 电流频谱	T1 current spectrum
+选中阶次查看该阶场图与逐匝铜损。	Select a harmonic to see its field and per-turn loss.
+T1 窗口与铜箔	T1 window and foil
+窗口直段	Straight length
+阶次与网格仅在此页调整。铜温、填充率来自交流铜损。	Local order and mesh settings. Temperature and fill come from AC Loss.
+正在计算 T1 各阶铜箔电流与损耗…	Solving T1 foil currents and losses…
+本频段仅有直流损耗，无交流场图。	Only DC loss in this band. No AC field to display.
+请先计算所选周期的 T1 场。	Solve the T1 field for this cycle first.
+导出各阶及频带合计的逐匝损耗。	Export losses per turn for each harmonic and for the whole band.
+趋肤网格	Skin mesh
+每个趋肤深度的单元数。若超出网格预算，请选 2 或降低最高阶次。	Elements per skin depth. Use 2 or reduce the harmonic cutoff if the mesh is too large.
+本周期窗口铜损超过总串联电阻模型的损耗。请核对绕组及阻抗，勿重复相加。	Window copper loss exceeds the series R loss for this cycle. Check windings and impedance. Do not add the two estimates.

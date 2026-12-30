@@ -12,6 +12,10 @@ Extract the whole archive and open the application for your operating system. Ru
 
 The first launch uses English. Click **中文** in the top bar for Simplified Chinese. Click **EN** to switch back. The next launch uses the saved preference.
 
+## Simulate one 50 kW SST cell
+
+Choose **New project → Quick start → Initial circuit → 50 kW SST · 12 switches** or open `examples/50kw-switched.wlproj`. Click a device in **Power schematic** to edit it, then press F5. Use **Gate timing → Go to peak → T1 field** to examine the local winding field. **Use T1** copies the DAB project's ratio and series impedance once. The example assumes precharged buses, ideal grid synchronization and uncalibrated SiC parameters. The separate `50kw-bench.wlproj` uses published voltage and load conditions. `50kw.wlproj` uses a cycle-average DAB model.
+
 ## Start with a DAB operating point
 
 Choose **New project → DAB design**. Select a winding preset and enter the target power, bus voltages and frequency. Review the phase shift and primary peak. Try **Apply turn count** if a suggestion appears. **Create** opens the project overview. Choose **Open schematic** to simulate. **Save draft** lets you keep an unreachable or over-limit point for further editing.
@@ -51,6 +55,8 @@ Open `examples/fringing.wlproj`. Under **Gap fringing**, switch between **Gapped
 The [repository](https://github.com/chongliujia/WattLattice) includes build instructions, solver validation and scripts to check the exported data.
 
 ## 中文快速入门
+
+在「新建工程 → 快速创建 → 初始电路」选「50 kW 固态变压器 · 十二管」，或打开 `examples/50kw-switched.wlproj`。在「功率原理图」点选器件修改参数，按 F5。点击「门极时序 → 定位峰值 → T1 场分析」查看峰值周期对应的铜箔场。需要复制当前 DAB 的匝比与串联参数时，点「导入 T1」。预充电、理想同步和器件参数均为试算条件。另有 `50kw-bench.wlproj` 公开工况与 `50kw.wlproj` 周期平均模型。
 
 在「新建工程 → DAB 设计向导」选择绕组方案，输入功率、电压与频率，查看移相角与原边峰值。出现匝数建议时可点击「采用建议匝数」复算。创建后从总览点击「打开原理图」运行仿真。目标不可达或峰值超限时可保存草稿。
 

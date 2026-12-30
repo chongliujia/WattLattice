@@ -9,6 +9,15 @@ impl Browser {
                 .as_deref()
                 .ok_or("请先完成工作点预览")?
                 .project(font)
+        } else if matches!(self.template, Template::Sst | Template::SstSwitches) {
+            let bytes: &[u8] = if self.template == Template::SstSwitches {
+                include_bytes!("../../../fixtures/sst/v1/50kw-switched.wlproj")
+            } else {
+                include_bytes!("../../../fixtures/sst/v1/50kw.wlproj")
+            };
+            let (mut project, _) = crate::design::Project::parse(bytes)?;
+            project.font = font;
+            Ok(project)
         } else {
             Ok(crate::design::Project::with_circuit(
                 self.template.graph(),
@@ -248,8 +257,9 @@ impl Browser {
                                 .width(ui.available_width())
                                 .selected_text(crate::i18n::tr(self.template.title()))
                                 .show_ui(ui, |ui| {
-                                    for t in
-                                        std::iter::once(Template::Blank).chain(Template::EXAMPLES)
+                                    for t in [Template::Blank, Template::SstSwitches, Template::Sst]
+                                        .into_iter()
+                                        .chain(Template::EXAMPLES)
                                     {
                                         ui.selectable_value(
                                             &mut self.template,
@@ -261,7 +271,13 @@ impl Browser {
                         });
                         ui.label(
                             RichText::new(crate::i18n::tr(
-                                "磁件采用默认参数，创建后进入工程总览。",
+                                if self.template == Template::SstSwitches {
+                                    "打开十二管原理图，按开关事件求解两个功率级。"
+                                } else if self.template == Template::Sst {
+                                    "创建后进入 SST，仿真 25 至 50 kW 负载阶跃。"
+                                } else {
+                                    "磁件采用默认参数，创建后进入工程总览。"
+                                },
                             ))
                             .color(MUTED),
                         );

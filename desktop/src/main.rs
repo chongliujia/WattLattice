@@ -13,6 +13,7 @@ mod overview;
 mod plots;
 mod preview;
 mod solver;
+mod sst;
 mod sweep;
 mod targets;
 mod theme;
@@ -49,6 +50,9 @@ struct Edit {
     heat: Option<wl_studio::ac::HeatRequest>,
     fringing: Option<ac::GapSettings>,
     sweep_settings: operating::Settings,
+    sst: Option<wl_studio::sst::Input>,
+    sst_layout: Option<sst::LayoutSettings>,
+    sst_inactive: Option<wl_studio::sst::Switching>,
     measurement: Option<wl_studio::circuit::measurement::Settings>,
 }
 
@@ -68,6 +72,7 @@ struct Studio {
     ac: ac::Panel,
     circuit: circuit::Panel,
     operating: operating::Panel,
+    sst: sst::Panel,
     auto_monitor: bool,
     logs: Vec<String>,
     error: String,
@@ -121,6 +126,7 @@ impl Studio {
             ac: Default::default(),
             circuit: Default::default(),
             operating: Default::default(),
+            sst: Default::default(),
             auto_monitor: true,
             logs: vec![],
             error: String::new(),
@@ -173,6 +179,9 @@ impl Studio {
             || self.doc.heat != self.saved.heat
             || self.doc.fringing != self.saved.fringing
             || self.doc.sweep_settings != self.saved.sweep_settings
+            || self.doc.sst != self.saved.sst
+            || self.doc.sst_layout != self.saved.sst_layout
+            || self.doc.sst_inactive != self.saved.sst_inactive
             || self.doc.measurement != self.saved.measurement
             || self.doc.circuit != self.saved.circuit
             || self.doc.reference != self.saved.reference
@@ -222,6 +231,13 @@ impl Studio {
             }
         }
         let data = match action {
+            SstJson | SstCsv | SstDevices | SstEdges | SstField => match self.sst_export(action) {
+                Ok(bytes) => bytes,
+                Err(e) => {
+                    self.fail(e);
+                    return false;
+                }
+            },
             OperatingJson | OperatingCsv => match self.operating_export(action) {
                 Ok(bytes) => bytes,
                 Err(e) => {
@@ -261,6 +277,15 @@ impl Studio {
                 }
                 // Task history belongs to this session. A saved task desk reopens at the project.
                 let mut project = self.doc.clone();
+                if let Some(input) = &project.sst {
+                    if let Err(e) = input.validate() {
+                        self.fail(e);
+                        return false;
+                    }
+                } else if project.sst_mode {
+                    // Preserve the exact simulation settings if defaults change in a future build.
+                    project.sst = Some(Default::default());
+                }
                 if self.tasks.open {
                     project.overview = true;
                 }
@@ -310,7 +335,9 @@ impl Studio {
         match design::save(&path, &data) {
             Ok(()) => {
                 self.error.clear();
-                if self.doc.operating_view {
+                if self.doc.sst_mode {
+                    self.sst.written(&path);
+                } else if self.doc.operating_view {
                     self.operating.notice(format!(
                         "已写入 {}",
                         path.file_name().unwrap_or_default().to_string_lossy()
@@ -335,6 +362,9 @@ impl Studio {
                     self.home.remember(&path);
                     self.home.note("工程已保存");
                     self.path = Some(path);
+                    if self.doc.sst_mode {
+                        self.doc.sst.get_or_insert_default();
+                    }
                     self.saved = self.doc.clone();
                 }
                 true
@@ -359,6 +389,7 @@ impl Studio {
         self.ac = Default::default();
         self.circuit = Default::default();
         self.operating = Default::default();
+        self.sst = Default::default();
         self.tasks = solver::TaskDesk::default();
         self.winding_selection = None;
         self.report = solver::Report::initial();
@@ -378,7 +409,9 @@ impl Studio {
         self.before_drag = None;
         self.show_dab = false;
         self.loss = false;
-        if self.doc.ac_mode {
+        if self.doc.sst_mode {
+            self.open_sst(ctx);
+        } else if self.doc.ac_mode {
             self.start_ac(ctx);
         } else if self.doc.operating_view {
             self.open_operating(ctx);
@@ -436,6 +469,8 @@ impl Studio {
             Run if self.doc.overview => {
                 self.home.note("请先进入电路、磁件或交流铜损工作区");
             }
+            Sst => self.open_sst(ctx),
+            SstImport => self.import_sst(ctx),
             Circuit => self.open_circuit(ctx),
             Operating => self.open_operating(ctx),
             OperatingJson | OperatingCsv | CircuitInput | CircuitCsv | MeasurementCsv
@@ -448,9 +483,9 @@ impl Studio {
                     self.start_ac(ctx);
                 }
             }
-            AcInput | LoadedTurnsCsv | LoadedHarmonicsCsv | AcCsv | AcResults | ThermalCsv
-            | HeatCsv | FeedbackCsv | TransientCsv | FringingCsv | LocalLossCsv | MaterialsCsv
-            | TimeTurnsCsv => {
+            SstCsv | SstJson | SstDevices | SstEdges | SstField | AcInput | LoadedTurnsCsv
+            | LoadedHarmonicsCsv | AcCsv | AcResults | ThermalCsv | HeatCsv | FeedbackCsv
+            | TransientCsv | FringingCsv | LocalLossCsv | MaterialsCsv | TimeTurnsCsv => {
                 let location = self.path.as_deref();
                 #[cfg(feature = "walkthrough")]
                 let location = location.or(self.test_folder.as_deref());
@@ -519,6 +554,7 @@ impl Studio {
                     self.restore_edit(d);
                 }
             }
+            Run if self.doc.sst_mode => self.run_sst(ctx),
             Run if self.doc.operating_view => self.start_operating(ctx),
             Run if self.doc.circuit_mode => self.start_circuit(ctx),
             Run if self.doc.ac_mode => self.start_ac(ctx),
@@ -606,6 +642,9 @@ impl Studio {
             heat: self.doc.heat,
             fringing: self.doc.fringing,
             sweep_settings: self.doc.sweep_settings.clone(),
+            sst: self.doc.sst.clone(),
+            sst_layout: self.doc.sst_layout.clone(),
+            sst_inactive: self.doc.sst_inactive.clone(),
             measurement: self.doc.measurement,
         }
     }
@@ -618,6 +657,10 @@ impl Studio {
         self.doc.heat = edit.heat;
         self.doc.fringing = edit.fringing;
         self.doc.sweep_settings = edit.sweep_settings;
+        self.doc.sst = edit.sst;
+        self.doc.sst_layout = edit.sst_layout;
+        self.doc.sst_inactive = edit.sst_inactive;
+        self.sst.sync_input(self.doc.sst.as_ref());
         self.doc.measurement = edit.measurement;
         self.doc.circuit = edit.graph;
         self.doc.operating_view &= self.doc.circuit.is_dab();
@@ -658,6 +701,7 @@ impl Studio {
         self.log(format!("›  {input}"));
         match input.trim().to_lowercase().as_str(){
             "home" => self.perform(Overview,ctx),
+            "sst" => self.perform(Sst,ctx),
             "circuit" | "schematic" => self.perform(Circuit, ctx),
             "cancel" if self.doc.circuit_mode => self.circuit.cancel(),
             "ac"=>self.perform(AcLoss,ctx),
@@ -800,6 +844,7 @@ impl Studio {
                         ui.label(crate::i18n::tr("点击「新建工程」填写名称，选择目录和初始电路。点击「创建工程」后自动保存为 .wlproj 文件。"));
                         ui.label(crate::i18n::tr("新建时选择「DAB 设计向导」，可输入电压、功率和频率，预览移相角与电流，再决定是否采用建议匝数。"));
                         ui.label(crate::i18n::tr("在工程总览选择「编辑工况」，可对照电路和磁件的 DAB 预览。应用后，打开相应工作区即可复算。"));
+                        ui.label(crate::i18n::tr("点击 SST 可运行单模块仿真。默认参数供试算，导入 T1 可复制当前 DAB 工程的匝比和串联阻抗。"));
                         ui.label(crate::i18n::tr("顶部常驻导航可以切换工作区。Ctrl 或 Cmd 配合 1、2、3 切到工程总览、电力电子、磁件设计。切换页面会保留编辑内容。"));
                         ui.label(crate::i18n::tr("在「电力电子」选择 DAB、Buck、Boost、全桥逆变、LLC、RLC 或空白原理图。拖入元件，点击两个端口接线，用接线点分支。按 R 旋转、Delete 删除、F5 仿真。工程变压器与磁件设计共用绕组。"));
                         ui.label(crate::i18n::tr("DAB 电路可点「工况扫描」。输入多组电压、频率和功率或移相角，按 F5。选择格点后可应用到电路，或导出完整 CSV。"));
@@ -1222,11 +1267,13 @@ impl eframe::App for Studio {
         self.poll_ac();
         self.poll_circuit();
         self.operating.poll();
+        self.sst.poll();
         self.scan.poll();
         typography(ctx, self.doc.font);
         if self.browser.is_none()
             && self.targets.is_none()
             && !self.operating.archive_open()
+            && !self.sst.importing()
             && self.pending.is_none()
             && self.search.is_none()
             && !self.help
@@ -1236,6 +1283,7 @@ impl eframe::App for Studio {
                 (Modifiers::COMMAND, Key::Num1, Overview),
                 (Modifiers::COMMAND, Key::Num2, Circuit),
                 (Modifiers::COMMAND, Key::Num3, Magnetics),
+                (Modifiers::COMMAND, Key::Num4, Sst),
                 (Modifiers::COMMAND, Key::K, Search),
                 (Modifiers::COMMAND | Modifiers::SHIFT, Key::S, SaveAs),
                 (Modifiers::COMMAND, Key::S, Save),

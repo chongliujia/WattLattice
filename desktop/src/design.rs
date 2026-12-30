@@ -301,6 +301,15 @@ pub struct Project {
     pub fringing: Option<crate::ac::GapSettings>,
     #[serde(default)]
     pub circuit_mode: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sst_mode: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sst: Option<wl_studio::sst::Input>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sst_layout: Option<crate::sst::LayoutSettings>,
+    /// Preserve the user's device parameters while the averaged model is active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sst_inactive: Option<wl_studio::sst::Switching>,
     #[serde(default)]
     pub circuit: wl_studio::circuit::Graph,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -336,6 +345,10 @@ impl Default for Project {
             heat: None,
             fringing: None,
             circuit_mode: false,
+            sst_mode: false,
+            sst: None,
+            sst_layout: None,
+            sst_inactive: None,
             circuit: Default::default(),
             sweep_settings: Default::default(),
             measurement: None,
@@ -515,7 +528,23 @@ impl Project {
         }
         p.check_heat()?;
         p.circuit.validate()?;
-        if [p.overview, p.ac_mode, p.circuit_mode]
+        if let Some(sw) = &p.sst_inactive {
+            if p.sst.as_ref().is_some_and(|p| p.switching.is_some()) {
+                return Err("Conflicting SST device parameters".into());
+            }
+            wl_studio::sst::Input {
+                switching: Some(sw.clone()),
+                ..Default::default()
+            }
+            .validate()?;
+        }
+        if let Some(layout) = &p.sst_layout {
+            layout.validate()?;
+        }
+        if let Some(input) = &p.sst {
+            input.validate()?;
+        }
+        if [p.overview, p.ac_mode, p.circuit_mode, p.sst_mode]
             .into_iter()
             .filter(|v| *v)
             .count()

@@ -110,7 +110,7 @@ fn starter_templates(ui: &Ui, area: Rect, icons: &Icons) -> Option<Template> {
             Template::Inverter => ("activity", "互补 PWM 驱动"),
             Template::Llc => ("workflow", "隔离谐振变换"),
             Template::Rlc => ("sliders-horizontal", "串联阶跃响应"),
-            Template::Blank => unreachable!(),
+            Template::Blank | Template::Sst | Template::SstSwitches => unreachable!(),
         };
         let at = card.left_center() + vec2(23., 0.);
         icons.draw(&p, at, icon, 20., accent);

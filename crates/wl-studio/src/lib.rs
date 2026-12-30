@@ -9,6 +9,10 @@ pub mod heat;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod reference;
 pub mod spectrum;
+pub mod sst;
+mod sst_cycle;
+pub mod sst_detail;
+pub use ac::sst_field;
 pub mod thermal;
 pub mod winding;
 use serde::Serialize;
@@ -209,6 +213,16 @@ pub fn evaluate(input: &[u8]) -> Vec<u8> {
             return Err("request too large".into());
         }
         let v: serde_json::Value = serde_json::from_slice(input).map_err(|e| e.to_string())?;
+        if matches!(
+            v["schema"].as_str(),
+            Some("wl.sst-events.v1" | "wl.sst-field.v1")
+        ) {
+            return sst_detail::evaluate(v);
+        }
+        if v["schema"] == "wl.sst.v1" {
+            let request: sst::Input = serde_json::from_value(v).map_err(|e| e.to_string())?;
+            return serde_json::to_vec(&request.solve(|_, _| true)?).map_err(|e| e.to_string());
+        }
         if v["schema"] == "wl.circuit.v1" {
             let request: circuit::Input = serde_json::from_value(v).map_err(|e| e.to_string())?;
             return serde_json::to_vec(&request.solve(|_| true)?).map_err(|e| e.to_string());

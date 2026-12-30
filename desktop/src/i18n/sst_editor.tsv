@@ -1,0 +1,24 @@
+SST 原理图元件位置超出可移动范围。	SST schematic positions exceed the drawing limits.
+单模块功率级	Single-cell power stage
+点选元件编辑参数，拖动调整位置	Select to edit parameters or drag to move
+还原布图	Reset layout
+电阻负载	Resistive load
+隔离变压器	Isolation
+桥臂参数	Bridge leg
+功率级	Stage
+互补管	Complement
+十二管共用参数	Shared across Q1–Q12
+器件应力 · 全程	Device over full record
+漏极峰值电流	Peak drain current
+漏极有效值电流	RMS drain current
+最大阻断电压	Peak blocking voltage
+沟道耗能	Channel energy
+二极管耗能	Diode energy
+导通电阻仅作用于选中的器件。开关频率由同一变换级的桥臂共用。	On-resistance applies to this device only. Frequency applies to the entire stage.
+周期平均模型使用理想开关。切换至十二管模式可分别设置各管导通电阻。	The cycle average uses ideal devices. Enable the switched model to set individual on-resistances.
+启用 SiC 模型	Use SiC model
+L2、R2 为折算到原边的串联总值。修改绕组后可点「导入 T1」更新。	L2 and R2 are primary-referred totals. Choose Use T1 to update after editing windings.
+负载电阻	Load R
+桥臂驱动	Gate probe
+门极开启	Gate high
+二极管续流	Diode conduction

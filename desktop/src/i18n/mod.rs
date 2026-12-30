@@ -49,7 +49,12 @@ impl Language {
     }
 }
 
-const CATALOGS: [&str; 23] = [
+const CATALOGS: [&str; 28] = [
+    include_str!("sst_switches.tsv"),
+    include_str!("sst_editor.tsv"),
+    include_str!("sst_field.tsv"),
+    include_str!("sst.tsv"),
+    include_str!("sst_view.tsv"),
     include_str!("dataset.tsv"),
     include_str!("targets.tsv"),
     include_str!("dab_wizard.tsv"),

@@ -177,6 +177,7 @@ impl Studio {
                 .frame(Frame::NONE.fill(WHITE))
                 .show(ctx, |ui| match self.workspace() {
                     Overview => self.overview(ui),
+                    Sst => self.show_sst(ui),
                     Circuit if self.doc.operating_view => self.show_operating(ui),
                     Circuit => self.show_circuit(ui),
                     AcLoss => self.show_ac(ui),

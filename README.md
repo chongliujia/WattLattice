@@ -29,10 +29,20 @@ cargo run --locked -p wl-desktop
 The development profile keeps the desktop UI unoptimized and optimizes the numerical code. To go straight to the foil example, append `-- fixtures/ac/dab-foil.wlproj`.
 
 - **Language** defaults to English. Click **中文** in the top bar for Simplified Chinese or **EN** to switch back. The app remembers this preference locally and leaves project files unchanged.
-- **New project** opens with Ctrl+N or Cmd+N. Choose a name, directory and initial circuit, then click **Create** to save a `.wlproj` file. Start blank or choose DAB, buck, boost, full bridge, LLC or series RLC.
+- **New project** opens with Ctrl+N or Cmd+N. Choose a name, directory and initial circuit, then click **Create** to save a `.wlproj` file. Start blank or choose DAB, buck, boost, full bridge, LLC, series RLC or 50 kW SST.
 - **Try a transformer study** from **Overview → DAB gap example**. This opens a separate copy and runs the [15 kW comparison](#can-one-foil-run-at-higher-loss-while-total-loss-falls) automatically.
 - **Run** a simulation in **Circuits** by selecting a component, editing its values and pressing F5. In **Scope**, Space pauses or resumes playback. **Full** reveals the complete record and **Loop** repeats the same samples.
-- **Navigation** uses Ctrl or Cmd with 1, 2 or 3 for **Overview**, **Circuits** and **Magnetics**. Projects reopen in the saved workspace. A project saved from **Tasks** reopens in **Overview** because task history only lasts for the session. The initial font size is 13 px. Adjust it in **Magnetics → View**. New projects inherit the current size.
+- **Navigation** uses Ctrl or Cmd with 1, 2, 3 or 4 for **Overview**, **Circuits**, **Magnetics** and **SST**. Projects reopen in the saved workspace. A project saved from **Tasks** reopens in **Overview** because task history only lasts for the session. The initial font size is 13 px. Adjust it in **Magnetics → View**. New projects inherit the current size.
+
+## Simulate a 50 kW SST module
+
+Choose **New project → Quick start → Initial circuit → 50 kW SST · 12 switches** or open the [switched example](fixtures/sst/v1/50kw-switched.wlproj). Click Q1–Q12, T1, a bus capacitor or the load to edit its parameters. Press **F5**. The single-phase rectifier, 2 kV link, isolated DAB and 1.5 kV output run together. The resistive load steps from 25 to 50 kW at rated voltage after 60 ms.
+
+![Editable SST power stage with Q5 selected and complementary gate pulses](docs/images/sst-editor-en.png)
+
+In **Gate timing → Go to peak**, inspect the [twelve gates, diode intervals and bridge voltages](docs/images/sst-gates-en.png). Select **T1 field** for the [local foil current distribution and losses](docs/images/sst-field-en.png). The FEM uses the selected cycle and leaves circuit impedance unchanged. **SiC devices** shows each device's conduction loss, current and blocking stress. CSV exports include the active observation interval.
+
+The [cycle-average example](fixtures/sst/v1/50kw.wlproj) gives 48.97 A peak primary current at 320 µF. With the same capacitance, the switched example gives 52.66 A. This changes the outcome of the project's illustrative 50 A screen. See [assumptions and checks](docs/sst.md) and the separate [published test conditions](fixtures/sst/v1/50kw-bench.wlproj).
 
 ## Start a DAB design
 

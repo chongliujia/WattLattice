@@ -24,6 +24,10 @@ jobs:
       - run: cargo build --locked --release -p wl-desktop -p wl-studio -p wl-cli
       - name: Check the DAB harmonic operating points and winding fields
         run: python tools/check_coupled.py runs/coupled-study --bundle
+      - name: Check the SST power stages and load step
+        run: |
+          python tools/check_sst.py
+          python tools/check_sst_switches.py
       - name: Package the native release
         run: python tools/package_desktop.py runs/package
       - name: Upload the portable desktop app
@@ -39,6 +43,30 @@ jobs:
       - name: Build the UI test driver
         if: runner.os == 'Linux'
         run: cargo build --locked --release -p wl-desktop --features walkthrough
+      - name: Simulate the 50 kW SST and verify the desktop export
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/sst --sst
+          test -s "runs/sst/SST study.wlproj"
+          test -s runs/sst/sst-input.json
+          python tools/check_sst.py --csv runs/sst/sst-waveforms.csv
+          for lang in en zh; do
+            test -s "runs/sst/sst-$lang.png"
+            test -s "runs/sst/sst-bridge-$lang.png"
+            test -s "runs/sst/sst-compact-$lang.png"
+          done
+          test -s runs/sst/sst-low-zh.png
+          test -s runs/sst/sst-reopened-zh.png
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/wattlattice --walkthrough runs/sst-switches --sst-switches
+          python tools/check_sst_switches.py --desktop runs/sst-switches
+          for lang in en zh; do
+            for page in editor gates devices field scope small; do
+              test -s "runs/sst-switches/switch-$page-$lang.png"
+            done
+          done
       - name: Exercise actual rendering and solver
         if: runner.os == 'Linux'
         timeout-minutes: 10
@@ -189,6 +217,8 @@ jobs:
             runs/WattLattice-fringing.zip
             runs/dab-design/*.png
             runs/dab-design/*.wlproj
+            runs/sst/*
+            runs/sst-switches/*
             runs/loaded-gap-ui/*.png
             runs/WattLattice-loaded-gap.zip
             runs/coupled-study/WattLattice-coupled.zip

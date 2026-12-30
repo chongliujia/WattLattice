@@ -1,0 +1,42 @@
+50 kW 固态变压器 · 十二管	50 kW SST · 12 switches
+打开十二管原理图，按开关事件求解两个功率级。	Open the schematic and simulate all three bridges at switching edges.
+两侧预充电，理想电网同步。逐管计算导通与死区续流，开关能量单独估算。	Precharged. Ideal grid sync. Channel and diode losses included. Switching energy estimated separately.
+开关级   ·   示例 SiC 参数   ·   门极与续流事件   ·   开关能量不反馈至电路	Switched   ·   Example SiC data   ·   Gate and diode events   ·   Switching energy outside circuit balance
+开关级   ·   SiC 参数为示例	Switched   ·   Example SiC parameters
+功率原理图	Power schematic
+系统波形	Waveforms
+门极时序	Gate timing
+SiC 器件	SiC devices
+T1 场分析	T1 field
+开关事件 CSV	Events CSV
+器件应力 CSV	Devices CSV
+选择十二管模型后可查看。	Select the 12-switch model to inspect this page.
+十二管开关级	12 switches
+周期平均	Cycle average
+随开关边沿更新 T1 电流和母线电压，计入导通电阻、死区和二极管续流。	Resolve T1 current and bus voltages across gate edges with on-resistance, dead time and diode conduction.
+整流桥逐边沿求解，每个 DAB 周期使用局部周期稳态解。	Resolve rectifier edges and use a periodic solution for each DAB cycle.
+求解模型	Model
+相邻开关周期	Adjacent cycles
+观测周期	Cycle
+定位阶跃	Go to step
+定位峰值	Go to peak
+T1 场 CSV	T1 field CSV
+将此电阻应用至全部器件	Apply this R to all switches
+公共驱动与二极管	All gates and diodes
+二极管压降	Diode drop
+开关能量参考值	Reference energy
+参考点为 2 kV、50 A。零表示未提供。按各次换流的电压和电流线性缩放，仅作估算。	Reference at 2 kV and 50 A. Zero means unspecified. Each event scales linearly with voltage and current.
+开关能量不参与母线求解。未模拟寄生过冲、反向恢复、结温或驱动波形。	Switching energy is separate from the bus solution. Overshoot, recovery, junction temperature and driver waveforms are omitted.
+选中器件行可修改导通电阻。电流有效值包含关断时段。	Select a row to edit its resistance. RMS current includes off time.
+全程器件应力	Device stress over full record
+沟道导通损耗	Channel loss
+二极管损耗	Diode loss
+开关损耗估算	Est. switching loss
+缺少参考能量	No reference energy
+器件编号	Device
+沟道 W	Channel W
+二极管 W	Diode W
+开通次数	Turn-ons
+关断次数	Turn-offs
+DAB 周期数	DAB cycles
+门极导通	Gate on

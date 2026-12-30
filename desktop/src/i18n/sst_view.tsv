@@ -1,0 +1,69 @@
+运行 SST    F5	Run SST    F5
+单相固态变压器	Single-phase SST
+有源整流与隔离变换	Active rectifier and isolated DC/DC
+用当前 DAB 工程的匝比、窗口漏感和外接阻抗替换 SST 的匝比与总串联阻抗。	Replace the SST ratio and total series impedance with the project's DAB ratio, window leakage and external impedance.
+导出 SST 参数，供 wl-engine 复算。	Export SST parameters for replay with wl-engine.
+导出全部采样点，包括限幅标志。	Export all samples and controller limit flags.
+负载阶跃	Load step
+初始负载	Initial load
+阶跃后负载	Final load
+阶跃时刻	Step time
+电网与整流桥	Grid and rectifier
+有效值电压	Grid RMS
+电网频率	Grid frequency
+输入电感	Line L
+输入电阻	Line R
+整流桥 PWM	AFE PWM
+中压直流母线	MV DC link
+母线设定值	Link setpoint
+母线电容	Link C
+隔离级与负载	DAB and load
+原副边匝比	Turns ratio
+输出设定值	DC setpoint
+输出电容	Output C
+按设定电压折算电阻负载。匝比为 Np/Ns，串联参数为折算至原边的总值。	Resistive loads rated at the DC setpoint. Np/Ns ratio. Total L and R referred to the primary.
+仿真范围	Simulation scope
+单相预充电，理想电网同步。整流桥采用单极性 PWM，DAB 每周期按单移相求解。默认 T1 参数为示例，未计入器件开关损耗。	Precharged, ideal grid sync, unipolar PWM and periodic SPS. Example T1. No switching losses.
+母线响应	DC buses
+交流侧	Grid side
+功率传输	Power flow
+DAB 电流	DAB currents
+开关周期	Switching cycle
+电网电压	Grid voltage
+电网电流	Grid current
+中压母线	MV link
+低压输出	LV output
+电网功率	Grid power
+负载功率	Load power
+整流桥	AFE
+交流输入	AC grid
+负载	Load
+母线设定	Link ref.
+输出设定	Output ref.
+末工频周期	Last grid cycle
+功率因数	Power factor
+母线均值	Mean link
+输出均值	Mean output
+母线峰峰值	Link ripple
+网侧有效值	Grid RMS
+T1 峰值	T1 peak
+平均负载	Mean load
+限幅周期	Limited cycles
+能量残差	Energy residual
+预充电   ·   单相   ·   T1 默认值为示例   ·   未计开关损耗	Precharged   ·   Single phase   ·   Example T1 defaults   ·   Switching losses omitted
+T1 默认值为示例，未计开关损耗	Example T1 defaults. Switching losses omitted.
+正在求解 SST	Solving SST…
+按 F5 计算负载阶跃响应	Press F5 to simulate the load step
+按 F5 运行	Press F5 to run
+点击曲线固定游标。切到开关周期查看该处的 DAB 波形。	Click to place the cursor, then choose Switching cycle to inspect the DAB waveform.
+阶跃	Step
+电流环与母线电压环	Current and DC link control
+输出电压环	Output voltage control
+全部时段	Full record
+阶跃附近	Near step
+回放波形	Play
+输出最低点	Min. output
+全程 T1 峰值	T1 record peak
+工程上限	Project limit
+DAB 工程的原边峰值上限，仅供对照，不触发保护。	The DAB project's primary peak limit is a comparison only. No protection is simulated.
+定位整个记录中原边电流峰值最大的 DAB 周期。	Go to the DAB cycle with the highest primary current peak in the record.

@@ -132,7 +132,7 @@ Boost 升压	Boost
 LLC 谐振	LLC resonant
 RLC 串联	Series RLC
 已载入{} · 可撤销	Loaded {} · Undo available
-快捷键    Ctrl / ⌘ + 1  工程总览       2  电力电子       3  磁件设计	Shortcuts    Ctrl / ⌘ + 1  Overview       2  Circuits       3  Magnetics
+快捷键    Ctrl / ⌘ + 1  工程总览       2  电力电子       3  磁件设计       4  SST	Shortcuts    Ctrl / ⌘ + 1  Overview       2  Circuits       3  Magnetics       4  SST
 打开工程	Open project
 原边峰值 {:.1} A，超过限值 {:.1} A	Primary peak {:.1} A exceeds the {:.1} A limit
     /    内置示例	    /    Built-in example

@@ -535,7 +535,7 @@ impl Input {
 
 /// The current solver samples at every switching edge. Evaluate bridge signs
 /// inside each interval, then repeat only edge timestamps to draw vertical steps.
-fn two_periods(c: Dab, p: &dab::Point) -> Vec<[f64; 4]> {
+pub(crate) fn two_periods(c: Dab, p: &dab::Point) -> Vec<[f64; 4]> {
     let current = dab::waveform(c, p);
     let period = c.frequency_hz.recip();
     let lag = p.phase_rad / std::f64::consts::TAU;

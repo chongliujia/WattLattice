@@ -1,0 +1,40 @@
+{
+  "schema": "wl.sst.v1",
+  "grid_rms_v": 1000.0,
+  "grid_hz": 50.0,
+  "grid_l_mh": 3.0,
+  "grid_r_ohm": 0.1,
+  "afe_khz": 10.0,
+  "link_ref_v": 2250.0,
+  "link_uf": 160.0,
+  "dab_khz": 100.0,
+  "ratio": 1.5,
+  "series_uh": 40.0,
+  "series_mohm": 100.0,
+  "output_ref_v": 1500.0,
+  "output_uf": 200.0,
+  "load_kw": 50.0,
+  "step_kw": 50.0,
+  "step_ms": 60.0,
+  "duration_ms": 160.0,
+  "switching": {
+    "dead_ns": 100.0,
+    "ron_mohm": [
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0
+    ],
+    "diode_v": 2.5,
+    "e_on_mj": 0.0,
+    "e_off_mj": 0.0
+  }
+}

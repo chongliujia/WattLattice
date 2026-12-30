@@ -354,6 +354,151 @@ fn scenario() -> VecDeque<Step> {
     steps
 }
 
+fn switched_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command, Field, Key as Press, Type};
+    [
+        Step::Wide,
+        Command(Key::N),
+        Type("SST switches"),
+        Click("Blank schematic"),
+        Click("50 kW SST · 12 switches"),
+        Click("Create"),
+        Capture("switch-editor-en"),
+        Click("Q9"),
+        Field("On-resistance"),
+        Type("31"),
+        Press(Key::Enter),
+        Press(Key::F5),
+        Capture("switch-edited-en"),
+        Command(Key::Z),
+        Press(Key::F5),
+        Capture("switch-undo-en"),
+        Click("T1"),
+        Capture("switch-t1-en"),
+        Click("Waveforms"),
+        Capture("switch-scope-en"),
+        Click("Gate timing"),
+        Click("Go to peak"),
+        Capture("switch-gates-en"),
+        Click("Events CSV"),
+        Click("Events CSV"),
+        Click("SiC devices"),
+        Capture("switch-devices-en"),
+        Click("Devices CSV"),
+        Click("Devices CSV"),
+        Click("T1 field"),
+        Capture("switch-field-en"),
+        Click("T1 field CSV"),
+        Click("T1 field CSV"),
+        Click("中文"),
+        Capture("switch-field-zh"),
+        Click("电流密度"),
+        Capture("switch-current-zh"),
+        Click("SiC 器件"),
+        Capture("switch-devices-zh"),
+        Click("门极时序"),
+        Capture("switch-gates-zh"),
+        Click("系统波形"),
+        Click("开关周期"),
+        Capture("switch-cycle-zh"),
+        Click("母线响应"),
+        Capture("switch-scope-zh"),
+        Click("SST 波形 CSV"),
+        Click("SST 波形 CSV"),
+        Click("功率原理图"),
+        Click("Q5"),
+        Capture("switch-editor-zh"),
+        Step::Compact,
+        Capture("switch-small-zh"),
+        Click("EN"),
+        Capture("switch-small-en"),
+        Click("Gate timing"),
+        Capture("switch-small-gates-en"),
+        Click("SiC devices"),
+        Capture("switch-small-devices-en"),
+        Click("T1 field"),
+        Capture("switch-small-field-en"),
+        Step::Wide,
+        Click("Power schematic"),
+        Click("Cycle average"),
+        Press(Key::F5),
+        Capture("switch-average-en"),
+        Click("12 switches"),
+        Press(Key::F5),
+        Command(Key::S),
+        Command(Key::Num1),
+        Command(Key::O),
+        Click("SST switches.wlproj"),
+        Click("Open"),
+        Capture("switch-reopened-en"),
+    ]
+    .into()
+}
+
+fn sst_scenario() -> VecDeque<Step> {
+    use Step::{Capture, Click, Command, Type};
+    [
+        Step::Wide,
+        Capture("overview-en"),
+        Click("中文"),
+        Capture("overview-zh"),
+        Click("EN"),
+        Command(Key::N),
+        Type("SST study"),
+        Click("Blank schematic"),
+        Click("50 kW SST"),
+        Capture("sst-new-en"),
+        Click("Create"),
+        Capture("sst-en"),
+        Click("Grid side"),
+        Capture("sst-grid-en"),
+        Click("Power flow"),
+        Capture("sst-power-en"),
+        Click("DAB currents"),
+        Click("T1 record peak  58.14 A"),
+        Capture("sst-current-en"),
+        Click("Switching cycle"),
+        Capture("sst-bridge-en"),
+        Step::Compact,
+        Capture("sst-compact-en"),
+        Click("中文"),
+        Capture("sst-compact-zh"),
+        Step::Wide,
+        Capture("sst-bridge-zh"),
+        Click("全程 T1 峰值  58.14 A"),
+        Capture("sst-current-zh"),
+        Click("母线响应"),
+        Capture("sst-zh"),
+        Click("阶跃附近"),
+        Click("输出最低点  1447.4 V"),
+        Capture("sst-low-zh"),
+        Click("回放波形"),
+        Click("暂停回放"),
+        Click("全部时段"),
+        Click("导入 T1"),
+        Capture("sst-import-zh"),
+        Click("采用并仿真"),
+        Capture("sst-applied-zh"),
+        Click("运行 SST    F5"),
+        Capture("sst-rerun-zh"),
+        Click("SST 算例 JSON"),
+        Click("SST 算例 JSON"),
+        Click("SST 波形 CSV"),
+        Click("SST 波形 CSV"),
+        Command(Key::S),
+        Command(Key::Num1),
+        Command(Key::O),
+        Click("SST study.wlproj"),
+        Click("打开"),
+        Capture("sst-reopened-zh"),
+        Click("EN"),
+        Command(Key::Num1),
+        Click("SST"),
+        Capture("sst-return-en"),
+    ]
+    .into()
+}
+
 fn wizard_scenario() -> VecDeque<Step> {
     use Step::{Capture, Click, Command, Type};
     [
@@ -982,6 +1127,73 @@ impl Walkthrough {
             .unwrap()
         };
         match name {
+            name if name.starts_with("switch-") => {
+                assert_eq!(s.workspace(), Sst);
+                assert_eq!(i18n::english(), name.ends_with("-en"));
+                let input = s.doc.sst.as_ref().unwrap();
+                let out = s.sst.current(input).expect("switched simulation is ready");
+                assert!(out.summary.energy_error_j.abs() < 1e-5);
+                assert_eq!(out.samples.len(), 16001);
+                if name == "switch-average-en" {
+                    assert!(input.switching.is_none() && out.switching.is_none());
+                } else {
+                    let sw = input.switching.as_ref().unwrap();
+                    assert_eq!(
+                        sw.ron_mohm[8],
+                        if name == "switch-edited-en" { 31. } else { 20. }
+                    );
+                    assert_eq!(
+                        out.switching.as_ref().unwrap().primary_a.len(),
+                        out.samples.len()
+                    );
+                }
+                if name.contains("field") || name == "switch-current-zh" {
+                    assert!(s.sst_export(SstField).unwrap().len() > 100);
+                }
+                if name == "switch-reopened-en" {
+                    assert!(!s.dirty());
+                    for action in [SstCsv, SstDevices] {
+                        assert_eq!(
+                            fs::read(self.folder.join(action.filename())).unwrap(),
+                            s.sst_export(action).unwrap()
+                        );
+                    }
+                }
+            }
+            name if name.starts_with("sst-") => {
+                assert_eq!(i18n::english(), name.ends_with("-en"));
+                if name == "sst-new-en" {
+                    assert!(s.browser.is_some());
+                    label_position(ctx, "50 kW SST", true);
+                } else {
+                    assert_eq!(s.workspace(), Sst);
+                    let input = s.doc.sst.as_ref().unwrap();
+                    let out = s.sst.current(input).expect("completed SST solve");
+                    assert_eq!(out.samples.len(), 16001);
+                    assert!((out.summary.load_kw - 50.).abs() < 0.05);
+                    assert!(out
+                        .samples
+                        .iter()
+                        .any(|r| r.time_ms > 60. && r.output_v < 1450.));
+                    assert!(out.summary.energy_error_j.abs() < 1e-5);
+                    if name == "sst-import-zh" {
+                        assert!(s.sst.importing());
+                        label_position(ctx, "采用并仿真", true);
+                    } else {
+                        assert!(!s.sst.importing());
+                        label_position(ctx, &i18n::tr("运行 SST    F5"), true);
+                    }
+                    if name == "sst-reopened-zh" {
+                        assert!(!s.dirty());
+                        for action in [SstJson, SstCsv] {
+                            assert_eq!(
+                                fs::read(self.folder.join(action.filename())).unwrap(),
+                                s.sst_export(action).unwrap()
+                            );
+                        }
+                    }
+                }
+            }
             name if name.starts_with("dataset-") => {
                 assert_eq!(i18n::english(), name.ends_with("-en"));
                 assert!(!s.dirty());
@@ -1970,6 +2182,8 @@ impl eframe::App for Walkthrough {
             || self.studio.worker.is_some()
             || self.studio.circuit.running()
             || self.studio.ac.running()
+            || self.studio.sst.running()
+            || self.studio.sst.preview_busy()
             || self.studio.operating.running()
             || self.studio.operating.archive_busy()
         {
@@ -2029,7 +2243,11 @@ pub fn run(folder: PathBuf, matched: Option<PathBuf>) -> eframe::Result {
         fs::create_dir_all(parent).expect("create parent directory");
     }
     fs::create_dir(&folder).expect("choose a new output folder");
-    let steps = if matched.as_deref() == Some(std::path::Path::new("--dab-wizard")) {
+    let steps = if matched.as_deref() == Some(std::path::Path::new("--sst-switches")) {
+        switched_scenario()
+    } else if matched.as_deref() == Some(std::path::Path::new("--sst")) {
+        sst_scenario()
+    } else if matched.as_deref() == Some(std::path::Path::new("--dab-wizard")) {
         wizard_scenario()
     } else if let Some(path) = matched {
         let (sample, _) = Project::read(&path).expect("valid walkthrough project");

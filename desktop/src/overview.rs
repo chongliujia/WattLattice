@@ -98,6 +98,8 @@ impl Home {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Template {
+    SstSwitches,
+    Sst,
     Dab,
     Buck,
     Boost,
@@ -117,6 +119,8 @@ impl Template {
     ];
     pub fn title(self) -> &'static str {
         match self {
+            Self::SstSwitches => "50 kW 固态变压器 · 十二管",
+            Self::Sst => "50 kW 固态变压器",
             Self::Dab => "DAB 双有源桥",
             Self::Buck => "Buck 降压",
             Self::Boost => "Boost 升压",
@@ -128,7 +132,7 @@ impl Template {
     }
     pub fn graph(self) -> Graph {
         match self {
-            Self::Dab => Graph::default(),
+            Self::Dab | Self::Sst | Self::SstSwitches => Graph::default(),
             Self::Buck => Graph::buck(),
             Self::Boost => Graph::boost(),
             Self::Inverter => Graph::inverter(),
@@ -153,6 +157,8 @@ impl Studio {
             Tasks
         } else if self.doc.overview {
             Overview
+        } else if self.doc.sst_mode {
+            Sst
         } else if self.doc.circuit_mode {
             Circuit
         } else if self.doc.ac_mode {
@@ -163,7 +169,7 @@ impl Studio {
     }
     pub fn navigate(&mut self, action: Action, ctx: &Context) {
         let dest = match action {
-            Overview | Circuit | AcLoss => action,
+            Overview | Circuit | AcLoss | Sst => action,
             Operating => Circuit,
             Tasks | Playback => Tasks,
             Magnetics
@@ -209,6 +215,7 @@ impl Studio {
         self.doc.operating_view = false;
         self.doc.overview = dest == Overview;
         self.doc.circuit_mode = dest == Circuit;
+        self.doc.sst_mode = dest == Sst;
         self.doc.ac_mode = dest == AcLoss;
         self.tasks.open = dest == Tasks;
         self.error.clear();
@@ -248,8 +255,8 @@ impl Studio {
             (2.6, mint),
         ));
         line(p, logo - vec2(12., 0.), logo + vec2(12., 0.), mint);
-        let narrow = r.width() < 970.;
-        let tiny = r.width() < 760.;
+        let narrow = r.width() < 1100.;
+        let tiny = r.width() < 914.;
         let brand = if tiny { 50. } else { 159. };
         if !tiny {
             label(
@@ -270,9 +277,23 @@ impl Studio {
         }
         let mut x = r.left() + brand;
         let w = if narrow { 79. } else { 111. };
-        for a in [Overview, Circuit, Magnetics, AcLoss, Tasks] {
+        for a in [Overview, Circuit, Magnetics, AcLoss, Sst, Tasks] {
+            let w = if a == Sst {
+                if narrow {
+                    56.
+                } else {
+                    83.
+                }
+            } else {
+                w
+            };
             let t = Rect::from_min_size(pos2(x, r.top()), vec2(w, r.height()));
             let re = hit(ui, t, a);
+            let re = if a == Sst {
+                re.on_hover_text(i18n::tr("单模块固态变压器仿真    Ctrl / ⌘ + 4"))
+            } else {
+                re
+            };
             let active = self.workspace() == a;
             if active || re.hovered() {
                 p.rect_filled(t, 0, if active { rgb(0x235460) } else { rgb(0x204953) });
@@ -498,7 +519,7 @@ impl Studio {
                     (s.as_str(), TEAL)
                 } else {
                     (
-                        "快捷键    Ctrl / ⌘ + 1  工程总览       2  电力电子       3  磁件设计",
+                        "快捷键    Ctrl / ⌘ + 1  工程总览       2  电力电子       3  磁件设计       4  SST",
                         MUTED,
                     )
                 };
